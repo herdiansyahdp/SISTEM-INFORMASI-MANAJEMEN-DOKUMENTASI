@@ -35,10 +35,34 @@ let app;
 let createdEvent;
 let eventCreateError;
 let lastFindManyArgs;
+let resourceCounts;
+let eventMissing;
+let eventUpdateError;
+let eventDeleteError;
+let transactionError;
+let lastTransactionOptions;
+let lastUpdateData;
+let lastRelationDeleteWhere;
+let lastRelationCreateMany;
+let deletedEventId;
+
+function resetMutationState() {
+  resourceCounts = { assignments: 0, equipment: 0 };
+  eventMissing = false;
+  eventUpdateError = null;
+  eventDeleteError = null;
+  transactionError = null;
+  lastTransactionOptions = null;
+  lastUpdateData = null;
+  lastRelationDeleteWhere = null;
+  lastRelationCreateMany = null;
+  deletedEventId = null;
+}
 
 before(() => {
   createdEvent = null;
   eventCreateError = null;
+  resetMutationState();
   const prismaMock = {
     event: {
       findMany: async (args) => {
@@ -46,7 +70,20 @@ before(() => {
         return eventRows.slice(args.skip, args.skip + args.take);
       },
       count: async () => eventRows.length,
-      findUnique: async ({ where }) => where.id === existingEvent.id ? existingEvent : null,
+      findUnique: async ({ where, select }) => {
+        if (eventMissing || where.id !== existingEvent.id) return null;
+        if (select?._count) return { ...existingEvent, _count: { ...resourceCounts } };
+        if (select?.services && lastUpdateData) {
+          return {
+            ...existingEvent,
+            ...lastUpdateData,
+            services: (lastRelationCreateMany ?? []).map(({ serviceId }) => ({
+              service: services.find((service) => service.id === serviceId),
+            })),
+          };
+        }
+        return existingEvent;
+      },
       create: async ({ data }) => {
         if (eventCreateError) throw eventCreateError;
         createdEvent = data;
@@ -58,6 +95,32 @@ before(() => {
             service: services.find((item) => item.id === service.connect.id),
           })),
         };
+      },
+      update: async ({ where, data }) => {
+        if (eventUpdateError) throw eventUpdateError;
+        if (eventMissing || where.id !== existingEvent.id) {
+          throw Object.assign(new Error('record not found'), { code: 'P2025' });
+        }
+        lastUpdateData = data;
+        return { id: where.id };
+      },
+      delete: async ({ where }) => {
+        if (eventDeleteError) throw eventDeleteError;
+        if (eventMissing || where.id !== existingEvent.id) {
+          throw Object.assign(new Error('record not found'), { code: 'P2025' });
+        }
+        deletedEventId = where.id;
+        return existingEvent;
+      },
+    },
+    eventService: {
+      deleteMany: async ({ where }) => {
+        lastRelationDeleteWhere = where;
+        return { count: 1 };
+      },
+      createMany: async ({ data }) => {
+        lastRelationCreateMany = data;
+        return { count: data.length };
       },
     },
     service: {
@@ -71,6 +134,11 @@ before(() => {
         ? { id: 9, name: 'Event Admin', username: 'event-admin', email: 'event@example.test' }
         : null,
     },
+  };
+  prismaMock.$transaction = async (callback, options) => {
+    lastTransactionOptions = options;
+    if (transactionError) throw transactionError;
+    return callback(prismaMock);
   };
   app = createApp({ prismaClient: prismaMock, config });
 });
@@ -243,5 +311,166 @@ describe('/api/events', () => {
 
     assert.equal(response.status, 401);
     assert.equal(response.body.error.code, 'AUTHENTICATION_REQUIRED');
+  });
+
+  it('updates event fields and replaces services in a serializable transaction', async () => {
+    resetMutationState();
+    const input = validInput({
+      name: 'Acara diperbarui',
+      description: null,
+      startTime: '2026-12-03T09:00:00.000Z',
+      endTime: '2026-12-03T12:00:00.000Z',
+      serviceIds: [4],
+    });
+    const response = await request(app)
+      .put(`/api/events/${existingEvent.id}`)
+      .set('Authorization', authHeader())
+      .send(input);
+
+    assert.equal(response.status, 200);
+    assert.equal(response.body.success, true);
+    assert.equal(response.body.data.name, input.name);
+    assert.equal(response.body.data.description, null);
+    assert.deepEqual(response.body.data.services, [services[1]]);
+    assert.equal(lastTransactionOptions.isolationLevel, 'Serializable');
+    assert.deepEqual(lastRelationDeleteWhere, { eventId: existingEvent.id });
+    assert.deepEqual(lastRelationCreateMany, [{ eventId: existingEvent.id, serviceId: 4 }]);
+    assert.equal(lastUpdateData.startTime.toISOString(), input.startTime);
+    assert.equal(lastUpdateData.endTime.toISOString(), input.endTime);
+  });
+
+  it('allows name and description updates with assignments and equipment when schedule is unchanged', async () => {
+    resetMutationState();
+    resourceCounts = { assignments: 1, equipment: 1 };
+    const response = await request(app)
+      .put(`/api/events/${existingEvent.id}`)
+      .set('Authorization', authHeader())
+      .send(validInput({ name: 'Nama baru', description: 'Deskripsi baru.' }));
+
+    assert.equal(response.status, 200);
+    assert.equal(response.body.data.name, 'Nama baru');
+    assert.equal(response.body.data.description, 'Deskripsi baru.');
+    assert.equal(lastUpdateData.startTime.getTime(), existingEvent.startTime.getTime());
+    assert.equal(lastUpdateData.endTime.getTime(), existingEvent.endTime.getTime());
+  });
+
+  it('rejects an invalid update range', async () => {
+    const response = await request(app)
+      .put(`/api/events/${existingEvent.id}`)
+      .set('Authorization', authHeader())
+      .send(validInput({ endTime: startTime }));
+
+    assert.equal(response.status, 400);
+    assert.equal(response.body.error.code, 'VALIDATION_ERROR');
+  });
+
+  it('returns 404 when updating a missing event', async () => {
+    resetMutationState();
+    eventMissing = true;
+    const response = await request(app)
+      .put('/api/events/999')
+      .set('Authorization', authHeader())
+      .send(validInput());
+
+    assert.equal(response.status, 404);
+    assert.equal(response.body.error.code, 'EVENT_NOT_FOUND');
+  });
+
+  it('blocks schedule changes when assignments exist', async () => {
+    resetMutationState();
+    resourceCounts.assignments = 1;
+    const response = await request(app)
+      .put(`/api/events/${existingEvent.id}`)
+      .set('Authorization', authHeader())
+      .send(validInput({ startTime: '2026-12-04T09:00:00.000Z', endTime: '2026-12-04T12:00:00.000Z' }));
+
+    assert.equal(response.status, 409);
+    assert.equal(response.body.error.code, 'EVENT_SCHEDULE_LOCKED');
+    assert.equal(lastRelationDeleteWhere, null);
+    assert.equal(lastUpdateData, null);
+  });
+
+  it('blocks schedule changes when equipment is allocated', async () => {
+    resetMutationState();
+    resourceCounts.equipment = 1;
+    const response = await request(app)
+      .put(`/api/events/${existingEvent.id}`)
+      .set('Authorization', authHeader())
+      .send(validInput({ startTime: '2026-12-04T09:00:00.000Z', endTime: '2026-12-04T12:00:00.000Z' }));
+
+    assert.equal(response.status, 409);
+    assert.equal(response.body.error.code, 'EVENT_SCHEDULE_LOCKED');
+    assert.equal(lastRelationDeleteWhere, null);
+    assert.equal(lastUpdateData, null);
+  });
+
+  it('deletes an event with no assignments or equipment', async () => {
+    resetMutationState();
+    const response = await request(app)
+      .delete(`/api/events/${existingEvent.id}`)
+      .set('Authorization', authHeader());
+
+    assert.equal(response.status, 200);
+    assert.equal(response.body.success, true);
+    assert.equal(deletedEventId, existingEvent.id);
+    assert.equal(lastTransactionOptions.isolationLevel, 'Serializable');
+  });
+
+  it('returns 409 and preserves an event with assignments', async () => {
+    resetMutationState();
+    resourceCounts.assignments = 1;
+    const response = await request(app)
+      .delete(`/api/events/${existingEvent.id}`)
+      .set('Authorization', authHeader());
+
+    assert.equal(response.status, 409);
+    assert.equal(response.body.error.code, 'EVENT_HAS_DEPENDENCIES');
+    assert.equal(deletedEventId, null);
+  });
+
+  it('returns 409 and preserves an event with equipment allocations', async () => {
+    resetMutationState();
+    resourceCounts.equipment = 1;
+    const response = await request(app)
+      .delete(`/api/events/${existingEvent.id}`)
+      .set('Authorization', authHeader());
+
+    assert.equal(response.status, 409);
+    assert.equal(response.body.error.code, 'EVENT_HAS_DEPENDENCIES');
+    assert.equal(deletedEventId, null);
+  });
+
+  it('maps a Prisma serialization failure during update to HTTP 409', async () => {
+    resetMutationState();
+    transactionError = Object.assign(new Error('serialization conflict'), { code: 'P2034' });
+    const response = await request(app)
+      .put(`/api/events/${existingEvent.id}`)
+      .set('Authorization', authHeader())
+      .send(validInput());
+    transactionError = null;
+
+    assert.equal(response.status, 409);
+    assert.equal(response.body.error.code, 'EVENT_CONCURRENT_MODIFICATION');
+  });
+
+  it('returns 404 when deleting a missing event', async () => {
+    resetMutationState();
+    eventMissing = true;
+    const response = await request(app)
+      .delete('/api/events/999')
+      .set('Authorization', authHeader());
+
+    assert.equal(response.status, 404);
+    assert.equal(response.body.error.code, 'EVENT_NOT_FOUND');
+  });
+
+  it('requires authentication for update and delete', async () => {
+    const updateResponse = await request(app).put(`/api/events/${existingEvent.id}`).send(validInput());
+    const deleteResponse = await request(app).delete(`/api/events/${existingEvent.id}`);
+
+    assert.equal(updateResponse.status, 401);
+    assert.equal(updateResponse.body.error.code, 'AUTHENTICATION_REQUIRED');
+    assert.equal(deleteResponse.status, 401);
+    assert.equal(deleteResponse.body.error.code, 'AUTHENTICATION_REQUIRED');
   });
 });

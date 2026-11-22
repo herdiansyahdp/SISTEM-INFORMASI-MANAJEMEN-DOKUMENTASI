@@ -14,6 +14,7 @@ const eventSelect = {
     },
   },
 };
+const SERIALIZABLE_OPTIONS = { isolationLevel: 'Serializable' };
 
 function formatEvent(event) {
   return {
@@ -89,6 +90,117 @@ export function createEventService({ prisma }) {
         throw error;
       }
       return formatEvent(event);
+    },
+
+    async update(id, input) {
+      try {
+        return await prisma.$transaction(async (tx) => {
+          const current = await tx.event.findUnique({
+            where: { id },
+            select: {
+              id: true,
+              startTime: true,
+              endTime: true,
+              _count: { select: { assignments: true, equipment: true } },
+            },
+          });
+          if (!current) {
+            throw new HttpError(404, 'EVENT_NOT_FOUND', 'Acara tidak ditemukan.');
+          }
+
+          const startTime = new Date(input.startTime);
+          const endTime = new Date(input.endTime);
+          const scheduleChanged = startTime.getTime() !== current.startTime.getTime()
+            || endTime.getTime() !== current.endTime.getTime();
+          if (scheduleChanged && (current._count.assignments > 0 || current._count.equipment > 0)) {
+            throw new HttpError(
+              409,
+              'EVENT_SCHEDULE_LOCKED',
+              'Jadwal acara tidak dapat diubah selama masih memiliki penugasan atau alokasi peralatan.',
+            );
+          }
+
+          const services = await tx.service.findMany({
+            where: { id: { in: input.serviceIds } },
+            select: { id: true },
+          });
+          if (services.length !== input.serviceIds.length) {
+            throw new HttpError(404, 'SERVICE_NOT_FOUND', 'Satu atau lebih service tidak ditemukan.');
+          }
+
+          await tx.eventService.deleteMany({ where: { eventId: id } });
+          await tx.event.update({
+            where: { id },
+            data: {
+              name: input.name,
+              description: input.description,
+              startTime,
+              endTime,
+            },
+            select: { id: true },
+          });
+          await tx.eventService.createMany({
+            data: input.serviceIds.map((serviceId) => ({ eventId: id, serviceId })),
+          });
+
+          const updatedEvent = await tx.event.findUnique({
+            where: { id },
+            select: eventSelect,
+          });
+          if (!updatedEvent) {
+            throw new HttpError(404, 'EVENT_NOT_FOUND', 'Acara tidak ditemukan.');
+          }
+          return formatEvent(updatedEvent);
+        }, SERIALIZABLE_OPTIONS);
+      } catch (error) {
+        if (error instanceof HttpError) throw error;
+        if (error?.code === 'P2003') {
+          throw new HttpError(404, 'SERVICE_NOT_FOUND', 'Satu atau lebih service tidak ditemukan.');
+        }
+        if (error?.code === 'P2025') {
+          throw new HttpError(404, 'EVENT_NOT_FOUND', 'Acara tidak ditemukan.');
+        }
+        if (error?.code === 'P2034') {
+          throw new HttpError(409, 'EVENT_CONCURRENT_MODIFICATION', 'Acara berubah bersamaan dengan permintaan ini. Coba lagi.');
+        }
+        throw error;
+      }
+    },
+
+    async deleteById(id) {
+      try {
+        return await prisma.$transaction(async (tx) => {
+          const event = await tx.event.findUnique({
+            where: { id },
+            select: {
+              id: true,
+              _count: { select: { assignments: true, equipment: true } },
+            },
+          });
+          if (!event) {
+            throw new HttpError(404, 'EVENT_NOT_FOUND', 'Acara tidak ditemukan.');
+          }
+          if (event._count.assignments > 0 || event._count.equipment > 0) {
+            throw new HttpError(
+              409,
+              'EVENT_HAS_DEPENDENCIES',
+              'Acara tidak dapat dihapus selama masih memiliki penugasan atau alokasi peralatan.',
+            );
+          }
+
+          await tx.event.delete({ where: { id } });
+          return { id };
+        }, SERIALIZABLE_OPTIONS);
+      } catch (error) {
+        if (error instanceof HttpError) throw error;
+        if (error?.code === 'P2025') {
+          throw new HttpError(404, 'EVENT_NOT_FOUND', 'Acara tidak ditemukan.');
+        }
+        if (error?.code === 'P2034') {
+          throw new HttpError(409, 'EVENT_CONCURRENT_MODIFICATION', 'Acara berubah bersamaan dengan permintaan ini. Coba lagi.');
+        }
+        throw error;
+      }
     },
   };
 }
