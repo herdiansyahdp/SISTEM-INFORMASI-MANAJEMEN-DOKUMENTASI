@@ -4,8 +4,10 @@ import helmet from 'helmet';
 import eventsRouter from './routes/events.routes.js';
 import healthRouter from './routes/health.routes.js';
 import authRouter from './routes/auth.routes.js';
+import membersRouter from './routes/members.routes.js';
 import { createAuthService } from './services/auth.service.js';
 import { createEventService } from './services/event.service.js';
+import { createMemberService } from './services/member.service.js';
 import { prisma } from './config/prisma.js';
 import { env } from './config/env.js';
 import { errorHandler } from './middlewares/errorHandler.js';
@@ -14,6 +16,7 @@ import { createAuthenticate } from './middlewares/authenticate.js';
 export function createApp({ prismaClient = prisma, config = env } = {}) {
   const authService = createAuthService({ prisma: prismaClient, env: config });
   const eventService = createEventService({ prisma: prismaClient });
+  const memberService = createMemberService({ prisma: prismaClient });
   const authenticateMiddleware = createAuthenticate({ database: prismaClient, config });
   const app = express();
 
@@ -23,6 +26,7 @@ export function createApp({ prismaClient = prisma, config = env } = {}) {
   app.use('/api/health', healthRouter);
   app.use('/api/auth', authRouter({ authService, authenticate: authenticateMiddleware }));
   app.use('/api/events', eventsRouter({ eventService, authenticate: authenticateMiddleware }));
+  app.use('/api/members', membersRouter({ memberService, authenticate: authenticateMiddleware }));
 
   app.use((_req, res) => res.status(404).json({
     success: false,
