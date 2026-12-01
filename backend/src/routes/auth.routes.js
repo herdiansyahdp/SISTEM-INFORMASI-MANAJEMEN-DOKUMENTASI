@@ -1,0 +1,11 @@
+import { Router } from 'express';
+import { createAuthController } from '../controllers/auth.controller.js';
+
+export default function authRouter({ authService, authenticate }) {
+  const router = Router();
+  const controller = createAuthController({ authService });
+
+  router.post('/login', controller.login);
+  router.post('/logout', authenticate, controller.logout);
+  return router;
+}
