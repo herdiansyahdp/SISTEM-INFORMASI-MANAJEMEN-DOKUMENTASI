@@ -1,0 +1,128 @@
+generator client {
+  provider = "prisma-client-js"
+}
+
+datasource db {
+  provider = "mysql"
+  url      = env("DATABASE_URL")
+}
+
+enum Division {
+  FOTOGRAFI
+  VIDEOGRAFI
+  BROADCAST
+  DRONE
+  LED
+}
+
+model User {
+  id            Int            @id @default(autoincrement())
+  name          String         @db.VarChar(120)
+  username      String         @unique @db.VarChar(50)
+  email         String         @unique @db.VarChar(191)
+  passwordHash  String         @map("password_hash") @db.VarChar(255)
+  createdAt     DateTime       @default(now()) @map("created_at")
+  updatedAt     DateTime       @updatedAt @map("updated_at")
+  revokedTokens RevokedToken[]
+
+  @@map("users")
+}
+
+model RevokedToken {
+  id        Int      @id @default(autoincrement())
+  jti       String   @unique @db.VarChar(191)
+  expiresAt DateTime @map("expires_at")
+  userId    Int      @map("user_id")
+  user      User     @relation(fields: [userId], references: [id], onDelete: Cascade)
+  createdAt DateTime @default(now()) @map("created_at")
+
+  @@index([expiresAt])
+  @@map("revoked_tokens")
+}
+
+model Event {
+  id          Int              @id @default(autoincrement())
+  name        String           @db.VarChar(191)
+  description String?          @db.Text
+  startTime   DateTime         @map("start_time")
+  endTime     DateTime         @map("end_time")
+  createdAt   DateTime         @default(now()) @map("created_at")
+  updatedAt   DateTime         @updatedAt @map("updated_at")
+  services    EventService[]
+  assignments Assignment[]
+  equipment   EventEquipment[]
+
+  @@index([startTime, endTime])
+  @@map("events")
+}
+
+model Service {
+  id     Int            @id @default(autoincrement())
+  name   Division       @unique
+  events EventService[]
+
+  @@map("services")
+}
+
+model EventService {
+  eventId   Int      @map("event_id")
+  serviceId Int      @map("service_id")
+  event     Event    @relation(fields: [eventId], references: [id], onDelete: Cascade)
+  service   Service  @relation(fields: [serviceId], references: [id], onDelete: Restrict)
+  createdAt DateTime @default(now()) @map("created_at")
+
+  @@id([eventId, serviceId])
+  @@index([serviceId])
+  @@map("event_services")
+}
+
+model Member {
+  id          Int          @id @default(autoincrement())
+  fullName    String       @map("full_name") @db.VarChar(150)
+  division    Division
+  createdAt   DateTime     @default(now()) @map("created_at")
+  updatedAt   DateTime     @updatedAt @map("updated_at")
+  assignments Assignment[]
+
+  @@index([division])
+  @@map("members")
+}
+
+model Assignment {
+  id        Int      @id @default(autoincrement())
+  eventId   Int      @map("event_id")
+  memberId  Int      @map("member_id")
+  event     Event    @relation(fields: [eventId], references: [id], onDelete: Cascade)
+  member    Member   @relation(fields: [memberId], references: [id], onDelete: Cascade)
+  createdAt DateTime @default(now()) @map("created_at")
+  updatedAt DateTime @updatedAt @map("updated_at")
+
+  @@unique([eventId, memberId])
+  @@index([memberId])
+  @@map("assignments")
+}
+
+model Equipment {
+  id            Int              @id @default(autoincrement())
+  name          String           @unique @db.VarChar(150)
+  description   String?          @db.Text
+  totalQuantity Int              @map("total_quantity")
+  createdAt     DateTime         @default(now()) @map("created_at")
+  updatedAt     DateTime         @updatedAt @map("updated_at")
+  events        EventEquipment[]
+
+  @@map("equipment")
+}
+
+model EventEquipment {
+  eventId     Int       @map("event_id")
+  equipmentId Int       @map("equipment_id")
+  quantity    Int
+  event       Event     @relation(fields: [eventId], references: [id], onDelete: Cascade)
+  equipment   Equipment @relation(fields: [equipmentId], references: [id], onDelete: Restrict)
+  createdAt   DateTime  @default(now()) @map("created_at")
+
+  @@id([eventId, equipmentId])
+  @@index([equipmentId])
+  @@map("event_equipment")
+}
