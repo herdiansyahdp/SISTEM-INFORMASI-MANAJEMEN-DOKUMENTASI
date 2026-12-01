@@ -1,4 +1,5 @@
 import { HttpError } from '../utils/httpError.js';
+import { lockEventRow } from '../utils/transactionLocks.js';
 
 const eventSelect = {
   id: true,
@@ -95,12 +96,15 @@ export function createEventService({ prisma }) {
     async update(id, input) {
       try {
         return await prisma.$transaction(async (tx) => {
+          const lockedEvent = await lockEventRow(tx, id);
+          if (!lockedEvent) {
+            throw new HttpError(404, 'EVENT_NOT_FOUND', 'Acara tidak ditemukan.');
+          }
+
           const current = await tx.event.findUnique({
             where: { id },
             select: {
               id: true,
-              startTime: true,
-              endTime: true,
               _count: { select: { assignments: true, equipment: true } },
             },
           });
@@ -110,8 +114,8 @@ export function createEventService({ prisma }) {
 
           const startTime = new Date(input.startTime);
           const endTime = new Date(input.endTime);
-          const scheduleChanged = startTime.getTime() !== current.startTime.getTime()
-            || endTime.getTime() !== current.endTime.getTime();
+          const scheduleChanged = startTime.getTime() !== lockedEvent.startTime.getTime()
+            || endTime.getTime() !== lockedEvent.endTime.getTime();
           if (scheduleChanged && (current._count.assignments > 0 || current._count.equipment > 0)) {
             throw new HttpError(
               409,
@@ -170,6 +174,11 @@ export function createEventService({ prisma }) {
     async deleteById(id) {
       try {
         return await prisma.$transaction(async (tx) => {
+          const lockedEvent = await lockEventRow(tx, id);
+          if (!lockedEvent) {
+            throw new HttpError(404, 'EVENT_NOT_FOUND', 'Acara tidak ditemukan.');
+          }
+
           const event = await tx.event.findUnique({
             where: { id },
             select: {

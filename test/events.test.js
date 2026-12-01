@@ -135,6 +135,14 @@ before(() => {
         : null,
     },
   };
+  prismaMock.$queryRaw = async (query) => {
+    const sql = query.sql ?? query.text;
+    const [id] = query.values;
+    if (!sql.includes('FROM events')) throw new Error(`Unexpected raw query: ${sql}`);
+    return !eventMissing && id === existingEvent.id
+      ? [{ id, startTime: existingEvent.startTime, endTime: existingEvent.endTime }]
+      : [];
+  };
   prismaMock.$transaction = async (callback, options) => {
     lastTransactionOptions = options;
     if (transactionError) throw transactionError;
