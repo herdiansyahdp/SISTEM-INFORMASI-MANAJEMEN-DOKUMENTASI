@@ -15,15 +15,25 @@ enum Division {
   LED
 }
 
+enum Role {
+  ADMIN
+  ANGGOTA
+}
+
 model User {
-  id            Int            @id @default(autoincrement())
-  name          String         @db.VarChar(120)
-  username      String         @unique @db.VarChar(50)
-  email         String         @unique @db.VarChar(191)
-  passwordHash  String         @map("password_hash") @db.VarChar(255)
-  createdAt     DateTime       @default(now()) @map("created_at")
-  updatedAt     DateTime       @updatedAt @map("updated_at")
-  revokedTokens RevokedToken[]
+  id                 Int            @id @default(autoincrement())
+  name               String         @db.VarChar(120)
+  username           String         @unique @db.VarChar(50)
+  email              String         @unique @db.VarChar(191)
+  passwordHash       String         @map("password_hash") @db.VarChar(255)
+  role               Role           @default(ANGGOTA)
+  memberId           Int?           @unique @map("member_id")
+  isActive           Boolean        @default(true) @map("is_active")
+  mustChangePassword Boolean        @default(false) @map("must_change_password")
+  member             Member?        @relation(fields: [memberId], references: [id], onDelete: Restrict)
+  createdAt          DateTime       @default(now()) @map("created_at")
+  updatedAt          DateTime       @updatedAt @map("updated_at")
+  revokedTokens      RevokedToken[]
 
   @@map("users")
 }
@@ -83,6 +93,7 @@ model Member {
   createdAt   DateTime     @default(now()) @map("created_at")
   updatedAt   DateTime     @updatedAt @map("updated_at")
   assignments Assignment[]
+  user User?
 
   @@index([division])
   @@map("members")
