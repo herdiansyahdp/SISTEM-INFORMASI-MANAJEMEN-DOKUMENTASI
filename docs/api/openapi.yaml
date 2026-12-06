@@ -1,0 +1,1541 @@
+openapi: 3.0.3
+info:
+  title: SIMDOK API
+  version: 3.0.0
+  description: |
+    Kontrak API SIMDOK. Dokumen ini adalah sumber tunggal kebenaran bagi tim
+    frontend (mock) dan tim backend (implementasi). Nama field, enum, dan bentuk
+    response tidak boleh menyimpang dari spesifikasi ini.
+
+    Semua response memakai envelope:
+    - Sukses: `{ "success": true, "data": ... }`
+    - Gagal: `{ "success": false, "error": { "code", "message", "details"? } }`
+server:
+  - url: http://localhost:3000/api
+    description: Pengembangan lokal
+
+tags:
+  - name: Auth
+  - name: Accounts (ADMIN)
+  - name: Members
+  - name: Services
+  - name: Events
+  - name: Tasks
+  - name: Assignments
+  - name: Equipment
+  - name: Notifications
+  - name: Dashboard
+
+security:
+  - bearerAuth: []
+
+paths:
+  /auth/login:
+    post:
+      tags: [Auth]
+      summary: Login (publik)
+      security: []
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: '#/components/schemas/LoginRequest' }
+      responses:
+        '200':
+          description: Login berhasil
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  success: { type: boolean, example: true }
+                  data: { $ref: '#/components/schemas/LoginData' }
+        '400': { $ref: '#/components/responses/ValidationError' }
+        '401': { $ref: '#/components/responses/InvalidCredentials' }
+
+  /auth/logout:
+    post:
+      tags: [Auth]
+      summary: Logout (cabut token)
+      responses:
+        '200':
+          description: Logout berhasil
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  success: { type: boolean }
+                  data:
+                    type: object
+                    properties:
+                      message: { type: string }
+        '401': { $ref: '#/components/responses/Unauthorized' }
+
+  /auth/me:
+    get:
+      tags: [Auth]
+      summary: Profil user terautentikasi (ADMIN, ANGGOTA)
+      responses:
+        '200':
+          description: Profil
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  success: { type: boolean }
+                  data: { $ref: '#/components/schemas/AuthUser' }
+        '401': { $ref: '#/components/responses/Unauthorized' }
+
+  /auth/me/password:
+    patch:
+      tags: [Auth]
+      summary: Ubah password sendiri (ADMIN, ANGGOTA) — menghapus flag mustChangePassword (Q4)
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [currentPassword, newPassword]
+              properties:
+                currentPassword: { type: string, minLength: 1 }
+                newPassword: { type: string, minLength: 8, maxLength: 72 }
+      responses:
+        '200':
+          description: Password diubah
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/SuccessMessage' }
+        '400': { $ref: '#/components/responses/ValidationError' }
+        '401': { $ref: '#/components/responses/Unauthorized' }
+
+  /admin/accounts:
+    post:
+      tags: [Accounts (ADMIN)]
+      summary: Buat akun ANGGOTA untuk member (ADMIN) — password sementara, wajib diganti saat login pertama (Q4)
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: '#/components/schemas/CreateAccountRequest' }
+      responses:
+        '201':
+          description: Akun dibuat (mustChangePassword = true)
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  success: { type: boolean }
+                  data: { $ref: '#/components/schemas/Account' }
+        '400': { $ref: '#/components/responses/ValidationError' }
+        '403': { $ref: '#/components/responses/Forbidden' }
+        '404': { $ref: '#/components/responses/MemberNotFound' }
+        '409':
+          description: Username/email sudah dipakai, atau member sudah berakun
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/Error' }
+    get:
+      tags: [Accounts (ADMIN)]
+      summary: Daftar akun (ADMIN)
+      parameters: [{ $ref: '#/components/parameters/Page' }, { $ref: '#/components/parameters/Limit' }]
+      responses:
+        '200':
+          description: Daftar akun
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  success: { type: boolean }
+                  data:
+                    type: object
+                    properties:
+                      items:
+                        type: array
+                        items: { $ref: '#/components/schemas/Account' }
+                      pagination: { $ref: '#/components/schemas/Pagination' }
+        '403': { $ref: '#/components/responses/Forbidden' }
+
+  /admin/accounts/{id}:
+    parameters: [{ $ref: '#/components/parameters/Id' }]
+    patch:
+      tags: [Accounts (ADMIN)]
+      summary: Ubah akun — aktif/nonaktif, reset password (anggota wajib ganti saat login berikutnya), tautkan member (ADMIN)
+      requestBody:
+        content:
+          application/json:
+            schema:
+              type: object
+              properties:
+                isActive: { type: boolean }
+                newPassword: { type: string, minLength: 8, maxLength: 72, description: reset password — set mustChangePassword = true (Q4) }
+      responses:
+        '200':
+          description: Akun diperbarui
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  success: { type: boolean }
+                  data: { $ref: '#/components/schemas/Account' }
+        '403': { $ref: '#/components/responses/Forbidden' }
+        '404':
+          description: Akun tidak ditemukan
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/Error' }
+
+  /members:
+    get:
+      tags: [Members]
+      summary: Daftar anggota (ADMIN penuh; ANGGOTA terbatas nama+divisi+status)
+      parameters:
+        - { $ref: '#/components/parameters/Page' }
+        - { $ref: '#/components/parameters/Limit' }
+        - name: division
+          in: query
+          schema: { $ref: '#/components/schemas/Division' }
+        - name: status
+          in: query
+          schema: { type: string, enum: [BERTUGAS, AKAN_BERTUGAS, KOSONG] }
+      responses:
+        '200':
+          description: Daftar anggota
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  success: { type: boolean }
+                  data:
+                    type: object
+                    properties:
+                      items:
+                        type: array
+                        items: { $ref: '#/components/schemas/Member' }
+                      pagination: { $ref: '#/components/schemas/Pagination' }
+        '401': { $ref: '#/components/responses/Unauthorized' }
+    post:
+      tags: [Members]
+      summary: Buat anggota (ADMIN)
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: '#/components/schemas/MemberInput' }
+      responses:
+        '201':
+          description: Anggota dibuat
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  success: { type: boolean }
+                  data: { $ref: '#/components/schemas/Member' }
+        '400': { $ref: '#/components/responses/ValidationError' }
+        '403': { $ref: '#/components/responses/Forbidden' }
+
+  /members/{id}:
+    parameters: [{ $ref: '#/components/parameters/Id' }]
+    get:
+      tags: [Members]
+      summary: Detail anggota (ADMIN; ANGGOTA hanya dirinya)
+      responses:
+        '200':
+          description: Detail anggota
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  success: { type: boolean }
+                  data: { $ref: '#/components/schemas/MemberDetail' }
+        '404': { $ref: '#/components/responses/MemberNotFound' }
+    put:
+      tags: [Members]
+      summary: Ubah anggota (ADMIN)
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: '#/components/schemas/MemberInput' }
+      responses:
+        '200':
+          description: Anggota diperbarui
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  success: { type: boolean }
+                  data: { $ref: '#/components/schemas/Member' }
+        '400': { $ref: '#/components/responses/ValidationError' }
+        '403': { $ref: '#/components/responses/Forbidden' }
+        '404': { $ref: '#/components/responses/MemberNotFound' }
+    delete:
+      tags: [Members]
+      summary: Hapus anggota tanpa penugasan (ADMIN)
+      responses:
+        '200': { $ref: '#/components/responses/Deleted' }
+        '403': { $ref: '#/components/responses/Forbidden' }
+        '404': { $ref: '#/components/responses/MemberNotFound' }
+        '409':
+          description: Masih memiliki penugasan (MEMBER_HAS_ASSIGNMENTS)
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/Error' }
+
+  /services:
+    get:
+      tags: [Services]
+      summary: Daftar layanan (ADMIN, ANGGOTA)
+      responses:
+        '200':
+          description: Daftar layanan
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  success: { type: boolean }
+                  data:
+                    type: object
+                    properties:
+                      items:
+                        type: array
+                        items: { $ref: '#/components/schemas/Service' }
+    post:
+      tags: [Services]
+      summary: Tambah layanan (ADMIN)
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [name]
+              properties:
+                name: { $ref: '#/components/schemas/Division' }
+      responses:
+        '201':
+          description: Layanan dibuat
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  success: { type: boolean }
+                  data: { $ref: '#/components/schemas/Service' }
+        '403': { $ref: '#/components/responses/Forbidden' }
+        '409':
+          description: Layanan sudah ada (UNIQUE)
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/Error' }
+
+  /events:
+    get:
+      tags: [Events]
+      summary: Daftar event (ADMIN, ANGGOTA — ANGGOTA melihat event penugasannya)
+      parameters:
+        - { $ref: '#/components/parameters/Page' }
+        - { $ref: '#/components/parameters/Limit' }
+        - name: from
+          in: query
+          schema: { type: string, format: date-time }
+        - name: to
+          in: query
+          schema: { type: string, format: date-time }
+        - name: serviceId
+          in: query
+          schema: { type: integer }
+      responses:
+        '200':
+          description: Daftar event
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  success: { type: boolean }
+                  data:
+                    type: object
+                    properties:
+                      items:
+                        type: array
+                        items: { $ref: '#/components/schemas/Event' }
+                      pagination: { $ref: '#/components/schemas/Pagination' }
+        '401': { $ref: '#/components/responses/Unauthorized' }
+    post:
+      tags: [Events]
+      summary: Buat event (ADMIN)
+      description: Layanan yang dibutuhkan dideklarasikan lewat pekerjaan (tasks), bukan saat create event (Q22).
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: '#/components/schemas/EventInput' }
+      responses:
+        '201':
+          description: Event dibuat
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  success: { type: boolean }
+                  data: { $ref: '#/components/schemas/Event' }
+        '400': { $ref: '#/components/responses/ValidationError' }
+        '403': { $ref: '#/components/responses/Forbidden' }
+
+  /events/{id}:
+    parameters: [{ $ref: '#/components/parameters/Id' }]
+    get:
+      tags: [Events]
+      summary: Detail event (ADMIN; ANGGOTA hanya jika ditugaskan)
+      responses:
+        '200':
+          description: Detail event
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  success: { type: boolean }
+                  data: { $ref: '#/components/schemas/Event' }
+        '404': { $ref: '#/components/responses/NotFound' }
+    put:
+      tags: [Events]
+      summary: Ubah event (ADMIN) — perubahan jadwal memicu validasi ulang + notifikasi
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: '#/components/schemas/EventInput' }
+      responses:
+        '200':
+          description: Event diperbarui; notifikasi EVENT_SCHEDULE_CHANGED terkirim bila jadwal berubah
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  success: { type: boolean }
+                  data: { $ref: '#/components/schemas/Event' }
+        '403': { $ref: '#/components/responses/Forbidden' }
+        '404': { $ref: '#/components/responses/NotFound' }
+        '409':
+          description: |
+            EVENT_SCHEDULE_CONFLICT — daftar konflik pada details.
+            EVENT_CONCURRENT_MODIFICATION — coba lagi.
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/Error' }
+    delete:
+      tags: [Events]
+      summary: Hapus event tanpa dependensi (ADMIN)
+      responses:
+        '200': { $ref: '#/components/responses/Deleted' }
+        '403': { $ref: '#/components/responses/Forbidden' }
+        '404': { $ref: '#/components/responses/NotFound' }
+        '409':
+          description: Masih ada penugasan/alokasi peralatan (EVENT_HAS_DEPENDENCIES)
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/Error' }
+
+  /events/{id}/cancel:
+    parameters: [{ $ref: '#/components/parameters/Id' }]
+    post:
+      tags: [Events]
+      summary: Batalkan event secara soft (ADMIN) — Q6
+      description: |
+        Event → status DIBATALKAN (tidak dihapus). Semua EventTask aktif →
+        DIBATALKAN, semua Assignment aktif → DIBATALKAN, notifikasi
+        EVENT_CANCELLED ke anggota terdampak — semua dalam transaksi. Histori
+        tetap dapat dilihat admin. Penghapusan permanen hanya untuk event
+        tanpa histori (DELETE /api/events/{id}).
+      responses:
+        '200': { $ref: '#/components/responses/Deleted' }
+        '403': { $ref: '#/components/responses/Forbidden' }
+        '404': { $ref: '#/components/responses/NotFound' }
+
+  /events/{eventId}/tasks:
+    parameters:
+      - name: eventId
+        in: path
+        required: true
+        schema: { type: integer, minimum: 1 }
+    post:
+      tags: [Tasks]
+      summary: Buat pekerjaan pada event (ADMIN) — multi-anggota
+      description: |
+        Satu kebutuhan kerja satu layanan dengan jumlah personel
+        requiredMemberCount (bisa > 1). EventTask.status selalu dimulai
+        sebagai BELUM_DIMULAI, baik memberIds diberikan maupun tidak.
+        staffingStatus dihitung terpisah dari Assignment. Layanan event
+        diturunkan dari pekerjaan (Q22) — tidak ada input serviceIds pada event.
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: '#/components/schemas/TaskInput' }
+      responses:
+        '201':
+          description: Pekerjaan dibuat
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  success: { type: boolean }
+                  data: { $ref: '#/components/schemas/Task' }
+        '400': { $ref: '#/components/responses/ValidationError' }
+        '403': { $ref: '#/components/responses/Forbidden' }
+        '404':
+          description: EVENT_NOT_FOUND / SERVICE_NOT_FOUND / MEMBER_NOT_FOUND
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/Error' }
+        '409':
+          description: MEMBER_HAS_NO_ACCOUNT / MEMBER_ALREADY_HAS_ACTIVE_ASSIGNMENT / TASK_STAFFING_FULL / ASSIGNMENT_SCHEDULE_CONFLICT
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/Error' }
+
+  /tasks:
+    get:
+      tags: [Tasks]
+      summary: Daftar pekerjaan (ADMIN)
+      parameters:
+        - { $ref: '#/components/parameters/Page' }
+        - { $ref: '#/components/parameters/Limit' }
+        - name: eventId
+          in: query
+          schema: { type: integer }
+        - name: status
+          in: query
+          schema: { $ref: '#/components/schemas/TaskStatus' }
+          description: Filter lifecycle EventTask saja; tidak memfilter pemenuhan personel.
+        - name: staffingStatus
+          in: query
+          schema: { $ref: '#/components/schemas/StaffingStatus' }
+          description: Filter status pemenuhan personel yang dihitung dari Assignment.
+        - name: shortageOnly
+          in: query
+          schema: { type: boolean }
+          description: hanya pekerjaan dengan shortageCount > 0
+        - name: overdueStaffing
+          in: query
+          schema: { type: boolean }
+          description: hanya pekerjaan dengan staffingDeadline terlewat dan personel belum lengkap (Q23 — peringatan, bukan pembatalan)
+      responses:
+        '200':
+          description: Daftar pekerjaan
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  success: { type: boolean }
+                  data:
+                    type: object
+                    properties:
+                      items:
+                        type: array
+                        items: { $ref: '#/components/schemas/Task' }
+                      pagination: { $ref: '#/components/schemas/Pagination' }
+        '403': { $ref: '#/components/responses/Forbidden' }
+
+  /tasks/{id}:
+    parameters: [{ $ref: '#/components/parameters/Id' }]
+    get:
+      tags: [Tasks]
+      summary: >-
+        Detail pekerjaan beserta riwayat seluruh anggota yang pernah ditugaskan
+        (status tiap penugasan + alasan penolakan) (ADMIN)
+      responses:
+        '200':
+          description: Detail pekerjaan
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  success: { type: boolean }
+                  data: { $ref: '#/components/schemas/Task' }
+        '403': { $ref: '#/components/responses/Forbidden' }
+        '404': { $ref: '#/components/responses/NotFound' }
+    delete:
+      tags: [Tasks]
+      summary: Batalkan pekerjaan (ADMIN) — penugasan aktif menjadi DIBATALKAN + notifikasi
+      responses:
+        '200': { $ref: '#/components/responses/Deleted' }
+        '403': { $ref: '#/components/responses/Forbidden' }
+        '404': { $ref: '#/components/responses/NotFound' }
+
+  /tasks/{id}/assign:
+    parameters: [{ $ref: '#/components/parameters/Id' }]
+    post:
+      tags: [Tasks]
+      summary: Tunjuk satu atau beberapa anggota pada pekerjaan — awal maupun pengganti (ADMIN)
+      description: |
+        Membuat Assignment baru per anggota (MENUNGGU_KONFIRMASI), masing-masing
+        dengan confirmationDeadline. Ditolak bila: pekerjaan SELESAI/DIBATALKAN
+        (TASK_NOT_ASSIGNABLE), total potensi personel (pending+accepted) sudah
+        >= requiredMemberCount (TASK_STAFFING_FULL), anggota sudah punya
+        Assignment AKTIF pada pekerjaan ini (MEMBER_ALREADY_HAS_ACTIVE_ASSIGNMENT),
+        member tanpa akun aktif (MEMBER_HAS_NO_ACCOUNT), atau jadwal bentrok
+        (ASSIGNMENT_SCHEDULE_CONFLICT). Anggota yang pernah MENOLAK boleh
+        ditugaskan kembali (record baru). Sebagian gagal → seluruh batch
+        dibatalkan (satu transaksi). Notifikasi ASSIGNMENT_CREATED per anggota
+        ditulis dalam transaksi yang sama.
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [memberIds]
+              properties:
+                memberIds:
+                  type: array
+                  minItems: 1
+                  items: { type: integer, minimum: 1 }
+                confirmationDeadline:
+                  type: string
+                  format: date-time
+                  nullable: true
+                  description: deadline konfirmasi per anggota (Q18) — sama untuk batch ini; dapat diubah per assignment kemudian
+      responses:
+        '201':
+          description: Penugasan dibuat (array assignment baru)
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  success: { type: boolean }
+                  data:
+                    type: object
+                    properties:
+                      items:
+                        type: array
+                        items: { $ref: '#/components/schemas/Assignment' }
+                      task: { $ref: '#/components/schemas/Task' }
+        '400': { $ref: '#/components/responses/ValidationError' }
+        '403': { $ref: '#/components/responses/Forbidden' }
+        '404':
+          description: TASK_NOT_FOUND / MEMBER_NOT_FOUND
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/Error' }
+        '409':
+          description: |
+            TASK_NOT_ASSIGNABLE — pekerjaan SELESAI/DIBATALKAN;
+            TASK_STAFFING_FULL — potensi personel sudah memenuhi requiredMemberCount;
+            MEMBER_ALREADY_HAS_ACTIVE_ASSIGNMENT — anggota masih punya assignment aktif di pekerjaan ini;
+            MEMBER_HAS_NO_ACCOUNT — member belum punya akun aktif (Q3);
+            ASSIGNMENT_SCHEDULE_CONFLICT — benturan jadwal anggota.
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/Error' }
+
+  /assignments:
+    get:
+      tags: [Assignments]
+      summary: Daftar penugasan (ADMIN semua; ANGGOTA hanya miliknya — server filter otomatis)
+      parameters:
+        - { $ref: '#/components/parameters/Page' }
+        - { $ref: '#/components/parameters/Limit' }
+        - name: eventId
+          in: query
+          schema: { type: integer }
+        - name: memberId
+          in: query
+          schema: { type: integer }
+        - name: status
+          in: query
+          schema: { $ref: '#/components/schemas/AssignmentStatus' }
+        - name: upcoming
+          in: query
+          schema: { type: boolean }
+          description: hanya event dengan startTime > now
+        - name: history
+          in: query
+          schema: { type: boolean }
+          description: hanya event dengan endTime < now
+      responses:
+        '200':
+          description: Daftar penugasan
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  success: { type: boolean }
+                  data:
+                    type: object
+                    properties:
+                      items:
+                        type: array
+                        items: { $ref: '#/components/schemas/Assignment' }
+                      pagination: { $ref: '#/components/schemas/Pagination' }
+        '401': { $ref: '#/components/responses/Unauthorized' }
+
+  /assignments/my:
+    get:
+      tags: [Assignments]
+      summary: Tugas milik sendiri (ANGGOTA)
+      parameters:
+        - { $ref: '#/components/parameters/Page' }
+        - { $ref: '#/components/parameters/Limit' }
+        - name: status
+          in: query
+          schema: { $ref: '#/components/schemas/AssignmentStatus' }
+          description: mis. MENUNGGU_KONFIRMASI untuk daftar "menunggu respons saya"
+        - name: upcoming
+          in: query
+          schema: { type: boolean }
+        - name: history
+          in: query
+          schema: { type: boolean }
+      responses:
+        '200':
+          description: Tugas milik user
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  success: { type: boolean }
+                  data:
+                    type: object
+                    properties:
+                      items:
+                        type: array
+                        items: { $ref: '#/components/schemas/Assignment' }
+                      pagination: { $ref: '#/components/schemas/Pagination' }
+        '403': { $ref: '#/components/responses/Forbidden' }
+
+  /assignments/{id}:
+    parameters: [{ $ref: '#/components/parameters/Id' }]
+    get:
+      tags: [Assignments]
+      summary: Detail penugasan (ADMIN; ANGGOTA hanya miliknya)
+      responses:
+        '200':
+          description: Detail penugasan
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  success: { type: boolean }
+                  data: { $ref: '#/components/schemas/Assignment' }
+        '404': { $ref: '#/components/responses/NotFound' }
+    patch:
+      tags: [Assignments]
+      summary: Ubah deadline konfirmasi penugasan (ADMIN) — Q18
+      description: Admin dapat mengatur/memperpanjang confirmationDeadline per anggota. Tidak dapat mengubah status atau memaksa DITERIMA (Q20).
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              properties:
+                confirmationDeadline: { type: string, format: date-time, nullable: true }
+      responses:
+        '200':
+          description: Deadline diperbarui
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  success: { type: boolean }
+                  data: { $ref: '#/components/schemas/Assignment' }
+        '400': { $ref: '#/components/responses/ValidationError' }
+        '403': { $ref: '#/components/responses/Forbidden' }
+        '404': { $ref: '#/components/responses/NotFound' }
+        '409':
+          description: INVALID_STATUS_TRANSITION — assignment sudah tidak aktif
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/Error' }
+    delete:
+      tags: [Assignments]
+      summary: Batalkan penugasan aktif (ADMIN) — assignment DIBATALKAN, pekerjaan mengevaluasi ulang status personel
+      description: |
+        Untuk mengganti anggota: batalkan penugasan aktif (atau tunggu penolakan),
+        lalu POST /api/tasks/{taskId}/assign untuk anggota pengganti.
+        Assignment DIBATALKAN tidak dihapus — riwayat tetap.
+      responses:
+        '200': { $ref: '#/components/responses/Deleted' }
+        '403': { $ref: '#/components/responses/Forbidden' }
+        '404': { $ref: '#/components/responses/NotFound' }
+        '409':
+          description: INVALID_STATUS_TRANSITION — penugasan sudah berakhir (DITOLAK/SELESAI/DIBATALKAN)
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/Error' }
+
+  /assignments/{id}/status:
+    parameters: [{ $ref: '#/components/parameters/Id' }]
+    patch:
+      tags: [Assignments]
+      summary: >-
+        Konfirmasi/perbarui status tugas (ANGGOTA pemilik; transisi valid saja).
+        MENUNGGU_KONFIRMASI -> DITERIMA / DITOLAK (rejectionReason wajib saat DITOLAK);
+        DITERIMA -> BERJALAN; BERJALAN -> SELESAI. ADMIN hanya via DIBATALKAN (endpoint lain).
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [status]
+              properties:
+                status:
+                  type: string
+                  enum: [DITERIMA, DITOLAK, BERJALAN, SELESAI]
+                rejectionReason:
+                  type: string
+                  minLength: 1
+                  maxLength: 500
+                  description: WAJIB bila status = DITOLAK; alasan penolakan yang dapat dibaca ADMIN.
+      responses:
+        '200':
+          description: Status diperbarui; notifikasi ke ADMIN (ASSIGNMENT_CONFIRMED/REJECTED/STATUS_CHANGED) dalam transaksi yang sama
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  success: { type: boolean }
+                  data: { $ref: '#/components/schemas/Assignment' }
+        '400':
+          description: VALIDATION_ERROR / REJECTION_REASON_REQUIRED (TOLAK tanpa alasan)
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/Error' }
+        '403': { $ref: '#/components/responses/Forbidden' }
+        '404': { $ref: '#/components/responses/NotFound' }
+        '409':
+          description: |
+            INVALID_STATUS_TRANSITION — transisi tidak sah
+            (mis. DITERIMA→DITOLAK, DITOLAK→apa pun, SELESAI/DIBATALKAN terminal, admin memaksa konfirmasi).
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/Error' }
+
+  /equipment:
+    get:
+      tags: [Equipment]
+      summary: Daftar peralatan (ADMIN, ANGGOTA baca)
+      parameters: [{ $ref: '#/components/parameters/Page' }, { $ref: '#/components/parameters/Limit' }]
+      responses:
+        '200':
+          description: Daftar peralatan
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  success: { type: boolean }
+                  data:
+                    type: object
+                    properties:
+                      items:
+                        type: array
+                        items: { $ref: '#/components/schemas/Equipment' }
+                      pagination: { $ref: '#/components/schemas/Pagination' }
+    post:
+      tags: [Equipment]
+      summary: Tambah peralatan (ADMIN)
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: '#/components/schemas/EquipmentInput' }
+      responses:
+        '201':
+          description: Peralatan dibuat
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  success: { type: boolean }
+                  data: { $ref: '#/components/schemas/Equipment' }
+        '403': { $ref: '#/components/responses/Forbidden' }
+        '409':
+          description: Nama peralatan sudah ada
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/Error' }
+
+  /equipment/{id}:
+    parameters: [{ $ref: '#/components/parameters/Id' }]
+    put:
+      tags: [Equipment]
+      summary: Ubah peralatan (ADMIN)
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: '#/components/schemas/EquipmentInput' }
+      responses:
+        '200':
+          description: Peralatan diperbarui
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  success: { type: boolean }
+                  data: { $ref: '#/components/schemas/Equipment' }
+        '404': { $ref: '#/components/responses/NotFound' }
+    delete:
+      tags: [Equipment]
+      summary: Hapus peralatan tak terpakai (ADMIN)
+      responses:
+        '200': { $ref: '#/components/responses/Deleted' }
+        '409':
+          description: Masih dialokasikan ke event
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/Error' }
+
+  /equipment/allocations:
+    post:
+      tags: [Equipment]
+      summary: Alokasikan peralatan ke event (ADMIN) — cek stok rentang tumpang tindih
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: '#/components/schemas/AllocationInput' }
+      responses:
+        '201':
+          description: Alokasi dibuat
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  success: { type: boolean }
+                  data: { $ref: '#/components/schemas/Allocation' }
+        '403': { $ref: '#/components/responses/Forbidden' }
+        '404': { $ref: '#/components/responses/NotFound' }
+        '409':
+          description: |
+            EQUIPMENT_INSUFFICIENT_STOCK — sisa stok tidak cukup pada rentang
+            waktu event; details memuat equipmentId, requested, available.
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/Error' }
+
+  /equipment/allocations/{id}:
+    parameters: [{ $ref: '#/components/parameters/Id' }]
+    put:
+      tags: [Equipment]
+      summary: Ubah alokasi (ADMIN)
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [quantity]
+              properties:
+                quantity: { type: integer, minimum: 1 }
+      responses:
+        '200':
+          description: Alokasi diperbarui
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  success: { type: boolean }
+                  data: { $ref: '#/components/schemas/Allocation' }
+        '409':
+          description: EQUIPMENT_INSUFFICIENT_STOCK
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/Error' }
+    delete:
+      tags: [Equipment]
+      summary: Hapus alokasi (ADMIN)
+      responses:
+        '200': { $ref: '#/components/responses/Deleted' }
+
+  /notifications:
+    get:
+      tags: [Notifications]
+      summary: Notifikasi milik sendiri (ADMIN, ANGGOTA)
+      parameters:
+        - { $ref: '#/components/parameters/Page' }
+        - { $ref: '#/components/parameters/Limit' }
+        - name: unreadOnly
+          in: query
+          schema: { type: boolean, default: false }
+      responses:
+        '200':
+          description: Daftar notifikasi
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  success: { type: boolean }
+                  data:
+                    type: object
+                    properties:
+                      items:
+                        type: array
+                        items: { $ref: '#/components/schemas/Notification' }
+                      pagination: { $ref: '#/components/schemas/Pagination' }
+        '401': { $ref: '#/components/responses/Unauthorized' }
+
+  /notifications/unread-count:
+    get:
+      tags: [Notifications]
+      summary: Jumlah belum dibaca (badge; dipolling tiap 60 dtk)
+      responses:
+        '200':
+          description: Jumlah
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  success: { type: boolean }
+                  data:
+                    type: object
+                    properties:
+                      unreadCount: { type: integer }
+
+  /notifications/read-all:
+    patch:
+      tags: [Notifications]
+      summary: Tandai semua dibaca
+      responses:
+        '200': { $ref: '#/components/responses/SuccessMessageResponse' }
+
+  /notifications/{id}/read:
+    parameters: [{ $ref: '#/components/parameters/Id' }]
+    patch:
+      tags: [Notifications]
+      summary: Tandai satu dibaca
+      responses:
+        '200':
+          description: Ditandai
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  success: { type: boolean }
+                  data: { $ref: '#/components/schemas/Notification' }
+        '404': { $ref: '#/components/responses/NotFound' }
+
+  /dashboard/me:
+    get:
+      tags: [Dashboard]
+      summary: Ringkasan pribadi ANGGOTA
+      responses:
+        '200':
+          description: Ringkasan
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  success: { type: boolean }
+                  data:
+                    type: object
+                    properties:
+                      upcomingAssignments:
+                        type: array
+                        items: { $ref: '#/components/schemas/Assignment' }
+                      pendingConfirmations:
+                        type: array
+                        description: assignment MENUNGGU_KONFIRMASI milik user, menonjol dengan confirmationDeadline (Q18)
+                        items: { $ref: '#/components/schemas/Assignment' }
+                      activeAssignments:
+                        type: array
+                        items: { $ref: '#/components/schemas/Assignment' }
+                      recentNotifications:
+                        type: array
+                        items: { $ref: '#/components/schemas/Notification' }
+                      unreadCount: { type: integer }
+        '403': { $ref: '#/components/responses/Forbidden' }
+
+  /dashboard/admin:
+    get:
+      tags: [Dashboard]
+      summary: Ringkasan ADMIN
+      responses:
+        '200':
+          description: Ringkasan
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  success: { type: boolean }
+                  data:
+                    type: object
+                    properties:
+                      upcomingEventsCount: { type: integer }
+                      activeAssignmentsCount: { type: integer }
+                      pendingConfirmationsCount: { type: integer, description: assignment MENUNGGU_KONFIRMASI yang belum direspons }
+                      rejectedAssignmentsCount: { type: integer, description: assignment DITOLAK }
+                      tasksNeedingReplacementCount: { type: integer, description: jumlah EventTask dengan staffingStatus KURANG_PERSONEL }
+                      tasksUnassignedCount: { type: integer, description: jumlah EventTask dengan staffingStatus BELUM_DITUGASKAN (Q25 — tampil dashboard, tanpa notifikasi otomatis) }
+                      tasksUnderstaffedCount: { type: integer, description: EventTask dengan shortageCount > 0 (personel belum lengkap) }
+                      overdueStaffingCount: { type: integer, description: EventTask staffingDeadline terlewat dan personel belum lengkap (Q23 — peringatan) }
+                      tasksNeedingReplacement:
+                        type: array
+                        description: cuplikan pekerjaan kurang personel (lifecycle status dan staffingStatus terpisah, alasan penolakan terakhir, metrik personel)
+                        items: { $ref: '#/components/schemas/Task' }
+                      membersByStatus:
+                        type: object
+                        properties:
+                          BERTUGAS: { type: integer }
+                          AKAN_BERTUGAS: { type: integer }
+                          KOSONG: { type: integer }
+                      lowStockEquipment:
+                        type: array
+                        items: { $ref: '#/components/schemas/Equipment' }
+        '403': { $ref: '#/components/responses/Forbidden' }
+
+components:
+  securitySchemes:
+    bearerAuth:
+      type: http
+      scheme: bearer
+      bearerFormat: JWT
+
+  parameters:
+    Id:
+      name: id
+      in: path
+      required: true
+      schema: { type: integer, minimum: 1 }
+    Page:
+      name: page
+      in: query
+      schema: { type: integer, minimum: 1, default: 1 }
+    Limit:
+      name: limit
+      in: query
+      schema: { type: integer, minimum: 1, maximum: 100, default: 20 }
+
+  responses:
+    ValidationError:
+      description: Validasi gagal (VALIDATION_ERROR, details memuat path+message)
+      content:
+        application/json:
+          schema: { $ref: '#/components/schemas/Error' }
+    Unauthorized:
+      description: Token hilang/tidak valid/dicabut (AUTHENTICATION_REQUIRED, INVALID_TOKEN, TOKEN_REVOKED)
+      content:
+        application/json:
+          schema: { $ref: '#/components/schemas/Error' }
+    InvalidCredentials:
+      description: Kredensial salah (INVALID_CREDENTIALS)
+      content:
+        application/json:
+          schema: { $ref: '#/components/schemas/Error' }
+    Forbidden:
+      description: Role tidak diizinkan (FORBIDDEN)
+      content:
+        application/json:
+          schema: { $ref: '#/components/schemas/Error' }
+    NotFound:
+      description: Sumber daya tidak ditemukan / bukan milik pemohon
+      content:
+        application/json:
+          schema: { $ref: '#/components/schemas/Error' }
+    MemberNotFound:
+      description: Anggota tidak ditemukan (MEMBER_NOT_FOUND)
+      content:
+        application/json:
+          schema: { $ref: '#/components/schemas/Error' }
+    Deleted:
+      description: Berhasil dihapus/dibatalkan
+      content:
+        application/json:
+          schema: { $ref: '#/components/schemas/DeletedMessage' }
+    SuccessMessageResponse:
+      description: Pesan sukses
+      content:
+        application/json:
+          schema: { $ref: '#/components/schemas/SuccessMessage' }
+
+  schemas:
+    Division:
+      type: string
+      enum: [FOTOGRAFI, VIDEOGRAFI, BROADCAST, DRONE, LED]
+    Role:
+      type: string
+      enum: [ADMIN, ANGGOTA]
+    MemberStatus:
+      type: string
+      enum: [BERTUGAS, AKAN_BERTUGAS, KOSONG]
+    AssignmentStatus:
+      type: string
+      enum: [MENUNGGU_KONFIRMASI, DITERIMA, DITOLAK, BERJALAN, SELESAI, DIBATALKAN]
+    NotificationType:
+      type: string
+      enum: [ASSIGNMENT_CREATED, ASSIGNMENT_CONFIRMED, ASSIGNMENT_REJECTED, ASSIGNMENT_UPDATED, ASSIGNMENT_CANCELLED, ASSIGNMENT_STATUS_CHANGED, ASSIGNMENT_CONFIRMATION_REMINDER, EVENT_SCHEDULE_CHANGED, EVENT_CANCELLED]
+
+    Pagination:
+      type: object
+      properties:
+        page: { type: integer }
+        limit: { type: integer }
+        total: { type: integer }
+        totalPages: { type: integer }
+
+    Error:
+      type: object
+      required: [success, error]
+      properties:
+        success: { type: boolean, example: false }
+        error:
+          type: object
+          required: [code, message]
+          properties:
+            code:
+              type: string
+              enum: [VALIDATION_ERROR, INVALID_JSON, AUTHENTICATION_REQUIRED, INVALID_TOKEN, TOKEN_REVOKED, ACCOUNT_DISABLED, MUST_CHANGE_PASSWORD, INVALID_CREDENTIALS, FORBIDDEN, EVENT_NOT_FOUND, MEMBER_NOT_FOUND, SERVICE_NOT_FOUND, TASK_NOT_FOUND, TASK_NOT_ASSIGNABLE, TASK_STAFFING_FULL, MEMBER_ALREADY_HAS_ACTIVE_ASSIGNMENT, MEMBER_HAS_NO_ACCOUNT, ASSIGNMENT_NOT_FOUND, EQUIPMENT_NOT_FOUND, NOTIFICATION_NOT_FOUND, ACCOUNT_NOT_FOUND, EVENT_SCHEDULE_CONFLICT, EVENT_CONCURRENT_MODIFICATION, EVENT_HAS_DEPENDENCIES, ASSIGNMENT_SCHEDULE_CONFLICT, ASSIGNMENT_CONCURRENT_MODIFICATION, ASSIGNMENT_NOT_YOURS, INVALID_STATUS_TRANSITION, REJECTION_REASON_REQUIRED, ADMIN_CANNOT_CONFIRM, EQUIPMENT_INSUFFICIENT_STOCK, EQUIPMENT_IN_USE, MEMBER_HAS_ASSIGNMENTS, MEMBER_ALREADY_HAS_ACCOUNT, USERNAME_OR_EMAIL_TAKEN, NOT_FOUND, INTERNAL_SERVER_ERROR]
+            message: { type: string }
+            details:
+              type: array
+              items:
+                type: object
+                properties:
+                  path: { type: string }
+                  message: { type: string }
+
+    LoginRequest:
+      type: object
+      required: [identifier, password]
+      properties:
+        identifier: { type: string, description: username atau email, maxLength: 191 }
+        password: { type: string, maxLength: 72 }
+
+    LoginData:
+      type: object
+      properties:
+        accessToken: { type: string }
+        tokenType: { type: string, example: Bearer }
+        expiresIn: { type: string, example: 8h }
+        mustChangePassword: { type: boolean, description: true = wajib ganti password saat login pertama (Q4) }
+        user: { $ref: '#/components/schemas/AuthUser' }
+
+    AuthUser:
+      type: object
+      properties:
+        id: { type: integer }
+        name: { type: string }
+        username: { type: string }
+        email: { type: string }
+        role: { $ref: '#/components/schemas/Role' }
+        mustChangePassword: { type: boolean }
+        member:
+          nullable: true
+          type: object
+          properties:
+            id: { type: integer }
+            fullName: { type: string }
+            division: { $ref: '#/components/schemas/Division' }
+
+    CreateAccountRequest:
+      type: object
+      required: [memberId, username, email, password]
+      properties:
+        memberId: { type: integer, minimum: 1 }
+        username: { type: string, minLength: 3, maxLength: 50 }
+        email: { type: string, format: email, maxLength: 191 }
+        password: { type: string, minLength: 8, maxLength: 72 }
+
+    Account:
+      type: object
+      properties:
+        id: { type: integer }
+        username: { type: string }
+        email: { type: string }
+        role: { $ref: '#/components/schemas/Role' }
+        isActive: { type: boolean }
+        memberId: { type: integer, nullable: true }
+        member:
+          nullable: true
+          allOf:
+            - $ref: '#/components/schemas/Member'
+        createdAt: { type: string, format: date-time }
+        updatedAt: { type: string, format: date-time }
+
+    MemberInput:
+      type: object
+      required: [fullName, division]
+      properties:
+        fullName: { type: string, minLength: 1, maxLength: 150 }
+        division: { $ref: '#/components/schemas/Division' }
+        phone: { type: string, maxLength: 30, nullable: true }
+
+    Member:
+      type: object
+      properties:
+        id: { type: integer }
+        fullName: { type: string }
+        division: { $ref: '#/components/schemas/Division' }
+        phone: { type: string, nullable: true }
+        status: { $ref: '#/components/schemas/MemberStatus' }
+        hasActiveAccount: { type: boolean }
+        upcomingAssignmentsCount: { type: integer }
+        createdAt: { type: string, format: date-time }
+        updatedAt: { type: string, format: date-time }
+
+    MemberDetail:
+      allOf:
+        - $ref: '#/components/schemas/Member'
+        - type: object
+          properties:
+            recentAssignments:
+              type: array
+              items: { $ref: '#/components/schemas/Assignment' }
+
+    Service:
+      type: object
+      properties:
+        id: { type: integer }
+        name: { $ref: '#/components/schemas/Division' }
+
+    EventInput:
+      type: object
+      required: [name, startTime, endTime]
+      properties:
+        name: { type: string, minLength: 1, maxLength: 191 }
+        description: { type: string, nullable: true }
+        startTime: { type: string, format: date-time, description: ISO 8601 dengan offset }
+        endTime: { type: string, format: date-time }
+
+    Event:
+      type: object
+      properties:
+        id: { type: integer }
+        name: { type: string }
+        description: { type: string, nullable: true }
+        startTime: { type: string, format: date-time }
+        endTime: { type: string, format: date-time }
+        status: { type: string, enum: [AKTIF, DIBATALKAN], description: DIBATALKAN = soft cancel (Q6) }
+        services:
+          type: array
+          description: TURUNAN (read-only) — layanan unik dari event_tasks pada event ini (Q22), tidak diinput saat create
+          items: { $ref: '#/components/schemas/Service' }
+        createdAt: { type: string, format: date-time }
+        updatedAt: { type: string, format: date-time }
+
+    AssignmentInput:
+      type: object
+      description: Deprecated — pembuatan penugasan kini via POST /api/tasks/{id}/assign. Dipertahankan untuk referensi bentuk data.
+      required: [eventTaskId, memberId]
+      properties:
+        eventTaskId: { type: integer, minimum: 1 }
+        memberId: { type: integer, minimum: 1 }
+
+    TaskStatus:
+      type: string
+      description: Lifecycle EventTask. Tidak berubah otomatis akibat mutasi Assignment.
+      enum: [BELUM_DIMULAI, SIAP_DIKERJAKAN, BERJALAN, SELESAI, DIBATALKAN]
+
+    StaffingStatus:
+      type: string
+      description: Status pemenuhan personel yang dihitung dari seluruh Assignment; bukan kolom lifecycle EventTask.
+      enum: [BELUM_DITUGASKAN, MENUNGGU_KONFIRMASI, KURANG_PERSONEL, TERPENUHI]
+
+    TaskInput:
+      type: object
+      required: [serviceId, requiredMemberCount]
+      properties:
+        serviceId: { type: integer, minimum: 1 }
+        requiredMemberCount: { type: integer, minimum: 1, default: 1, description: jumlah personel yang dibutuhkan (multi-anggota) }
+        roleNote: { type: string, maxLength: 255, nullable: true, description: mis. "Fotografer 1" }
+        staffingDeadline: { type: string, format: date-time, nullable: true, description: tenggat personel lengkap (Q23); terlewat = peringatan tanpa pembatalan otomatis }
+        memberIds:
+          type: array
+          items: { type: integer, minimum: 1 }
+          description: opsional; penugasan awal langsung dibuat untuk anggota-anggota ini (maksimum requiredMemberCount). EventTask.status tetap BELUM_DIMULAI.
+
+    Task:
+      type: object
+      properties:
+        id: { type: integer }
+        eventId: { type: integer }
+        serviceId: { type: integer }
+        requiredMemberCount: { type: integer, description: jumlah personel yang dibutuhkan }
+        roleNote: { type: string, nullable: true }
+        staffingDeadline: { type: string, format: date-time, nullable: true }
+        status: { $ref: '#/components/schemas/TaskStatus' }
+        staffingStatus: { $ref: '#/components/schemas/StaffingStatus' }
+        event:
+          type: object
+          properties:
+            id: { type: integer }
+            name: { type: string }
+            startTime: { type: string, format: date-time }
+            endTime: { type: string, format: date-time }
+        service: { $ref: '#/components/schemas/Service' }
+        staffing:
+          type: object
+          description: metrik personel — dihitung dari assignments, tidak disimpan redundan
+          properties:
+            pendingCount: { type: integer, description: Assignment MENUNGGU_KONFIRMASI (tidak dihitung sebagai diterima) }
+            acceptedCount: { type: integer, description: Assignment DITERIMA + BERJALAN + SELESAI }
+            rejectedCount: { type: integer, description: Assignment DITOLAK (historis) }
+            workingCount: { type: integer, description: Assignment BERJALAN }
+            completedCount: { type: integer, description: Assignment SELESAI }
+            shortageCount: { type: integer, description: max(0, requiredMemberCount - acceptedCount) }
+            availableSlots: { type: integer, description: max(0, requiredMemberCount - acceptedCount - pendingCount) }
+        assignments:
+          type: array
+          description: "seluruh anggota yang pernah ditugaskan pada pekerjaan ini (riwayat: penerimaan, penolakan + alasan, penggantian)"
+          items: { $ref: '#/components/schemas/Assignment' }
+        createdAt: { type: string, format: date-time }
+        updatedAt: { type: string, format: date-time }
+
+    Assignment:
+      type: object
+      properties:
+        id: { type: integer }
+        eventTaskId: { type: integer }
+        memberId: { type: integer }
+        status: { $ref: '#/components/schemas/AssignmentStatus' }
+        rejectionReason: { type: string, nullable: true, description: terisi bila anggota menolak tugas; dapat dibaca ADMIN }
+        confirmationDeadline: { type: string, format: date-time, nullable: true, description: deadline konfirmasi tugas ini (Q18); terlewat tidak mengubah status }
+        member:
+          type: object
+          properties:
+            id: { type: integer }
+            fullName: { type: string }
+            division: { $ref: '#/components/schemas/Division' }
+        task:
+          type: object
+          properties:
+            id: { type: integer }
+            serviceId: { type: integer }
+            roleNote: { type: string, nullable: true }
+            requiredMemberCount: { type: integer }
+            status: { $ref: '#/components/schemas/TaskStatus' }
+        service: { $ref: '#/components/schemas/Service' }
+        event:
+          type: object
+          properties:
+            id: { type: integer }
+            name: { type: string }
+            startTime: { type: string, format: date-time }
+            endTime: { type: string, format: date-time }
+        statusHistory:
+          type: array
+          description: riwayat transisi status (konfirmasi/penolakan/batal); tidak pernah dihapus
+          items:
+            type: object
+            properties:
+              fromStatus: { $ref: '#/components/schemas/AssignmentStatus' }
+              toStatus: { $ref: '#/components/schemas/AssignmentStatus' }
+              rejectionReason: { type: string, nullable: true }
+              changedByUserId: { type: integer }
+              changedByName: { type: string }
+              createdAt: { type: string, format: date-time }
+        createdAt: { type: string, format: date-time }
+        updatedAt: { type: string, format: date-time }
+
+    EquipmentInput:
+      type: object
+      required: [name, totalQuantity]
+      properties:
+        name: { type: string, minLength: 1, maxLength: 150 }
+        description: { type: string, nullable: true }
+        totalQuantity: { type: integer, minimum: 1 }
+
+    Equipment:
+      type: object
+      properties:
+        id: { type: integer }
+        name: { type: string }
+        description: { type: string, nullable: true }
+        totalQuantity: { type: integer }
+        availableQuantity: { type: integer, description: sisa stok saat rentang waktu event terkait / sekarang }
+        createdAt: { type: string, format: date-time }
+        updatedAt: { type: string, format: date-time }
+
+    AllocationInput:
+      type: object
+      required: [eventId, equipmentId, quantity]
+      properties:
+        eventId: { type: integer, minimum: 1 }
+        equipmentId: { type: integer, minimum: 1 }
+        quantity: { type: integer, minimum: 1 }
+
+    Allocation:
+      type: object
+      properties:
+        eventId: { type: integer }
+        equipmentId: { type: integer }
+        quantity: { type: integer }
+        equipment:
+          type: object
+          properties:
+            id: { type: integer }
+            name: { type: string }
+        event:
+          type: object
+          properties:
+            id: { type: integer }
+            name: { type: string }
+            startTime: { type: string, format: date-time }
+            endTime: { type: string, format: date-time }
+        createdAt: { type: string, format: date-time }
+
+    Notification:
+      type: object
+      properties:
+        id: { type: integer }
+        type: { $ref: '#/components/schemas/NotificationType' }
+        title: { type: string }
+        body: { type: string }
+        assignmentId: { type: integer, nullable: true }
+        eventId: { type: integer, nullable: true }
+        readAt: { type: string, format: date-time, nullable: true }
+        createdAt: { type: string, format: date-time }
+
+    SuccessMessage:
+      type: object
+      properties:
+        success: { type: boolean, example: true }
+        data:
+          type: object
+          properties:
+            message: { type: string }
+
+    DeletedMessage:
+      type: object
+      properties:
+        success: { type: boolean, example: true }
+        data:
+          type: object
+          properties:
+            message: { type: string, example: Penugasan berhasil dibatalkan. }
+            id: { type: integer }

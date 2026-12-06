@@ -1,3 +1,4 @@
+
 import jwt from 'jsonwebtoken';
 import { prisma } from '../config/prisma.js';
 import { env } from '../config/env.js';
@@ -8,23 +9,41 @@ const UUID_PATTERN = /^[0-9a-f]{8}-[0-9a-f]{4}-[1-8][0-9a-f]{3}-[89ab][0-9a-f]{3
 export function createAuthenticate({ database = prisma, config = env } = {}) {
   return async function authenticate(req, _res, next) {
     const authorization = req.get('authorization');
+
     if (!authorization) {
-      return next(new HttpError(401, 'AUTHENTICATION_REQUIRED', 'Token autentikasi diperlukan.'));
+      return next(new HttpError(
+        401,
+        'AUTHENTICATION_REQUIRED',
+        'Token autentikasi diperlukan.',
+      ));
     }
 
     const match = /^Bearer\s+([^\s]+)$/i.exec(authorization);
+
     if (!match) {
-      return next(new HttpError(401, 'INVALID_TOKEN', 'Token autentikasi tidak valid.'));
+      return next(new HttpError(
+        401,
+        'INVALID_TOKEN',
+        'Token autentikasi tidak valid.',
+      ));
     }
 
     let claims;
+
     try {
-      claims = jwt.verify(match[1], config.JWT_SECRET, { algorithms: ['HS256'] });
+      claims = jwt.verify(match[1], config.JWT_SECRET, {
+        algorithms: ['HS256'],
+      });
     } catch {
-      return next(new HttpError(401, 'INVALID_TOKEN', 'Token autentikasi tidak valid atau sudah kedaluwarsa.'));
+      return next(new HttpError(
+        401,
+        'INVALID_TOKEN',
+        'Token autentikasi tidak valid atau sudah kedaluwarsa.',
+      ));
     }
 
     const now = Math.floor(Date.now() / 1000);
+
     const validClaims = claims && typeof claims === 'object'
       && typeof claims.sub === 'string'
       && /^[1-9]\d*$/.test(claims.sub)
@@ -37,7 +56,11 @@ export function createAuthenticate({ database = prisma, config = env } = {}) {
       && claims.exp > now;
 
     if (!validClaims) {
-      return next(new HttpError(401, 'INVALID_TOKEN', 'Token autentikasi tidak valid.'));
+      return next(new HttpError(
+        401,
+        'INVALID_TOKEN',
+        'Token autentikasi tidak valid.',
+      ));
     }
 
     try {
@@ -45,20 +68,51 @@ export function createAuthenticate({ database = prisma, config = env } = {}) {
         where: { jti: claims.jti },
         select: { id: true },
       });
+
       if (revoked) {
-        return next(new HttpError(401, 'TOKEN_REVOKED', 'Token autentikasi sudah dicabut.'));
+        return next(new HttpError(
+          401,
+          'TOKEN_REVOKED',
+          'Token autentikasi sudah dicabut.',
+        ));
       }
 
       const user = await database.user.findUnique({
         where: { id: Number(claims.sub) },
-        select: { id: true, name: true, username: true, email: true },
+        select: {
+          id: true,
+          name: true,
+          username: true,
+          email: true,
+          role: true,
+          memberId: true,
+          isActive: true,
+          mustChangePassword: true,
+        },
       });
+
       if (!user) {
-        return next(new HttpError(401, 'INVALID_TOKEN', 'Token autentikasi tidak valid.'));
+        return next(new HttpError(
+          401,
+          'INVALID_TOKEN',
+          'Token autentikasi tidak valid.',
+        ));
+      }
+
+      if (user.isActive === false) {
+        return next(new HttpError(
+          403,
+          'ACCOUNT_INACTIVE',
+          'Akun kamu sedang dinonaktifkan.',
+        ));
       }
 
       req.user = user;
-      req.auth = { jti: claims.jti, expiresAt: new Date(claims.exp * 1000) };
+      req.auth = {
+        jti: claims.jti,
+        expiresAt: new Date(claims.exp * 1000),
+      };
+
       return next();
     } catch (error) {
       return next(error);

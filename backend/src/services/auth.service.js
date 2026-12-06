@@ -1,3 +1,4 @@
+
 import bcrypt from 'bcrypt';
 import jwt from 'jsonwebtoken';
 import { randomUUID } from 'node:crypto';
@@ -16,11 +17,27 @@ export function createAuthService({ prisma, env }) {
           username: true,
           email: true,
           passwordHash: true,
+          role: true,
+          memberId: true,
+          isActive: true,
+          mustChangePassword: true,
         },
       });
 
       if (!user || !(await bcrypt.compare(password, user.passwordHash))) {
-        throw new HttpError(401, 'INVALID_CREDENTIALS', 'Username/email atau password salah.');
+        throw new HttpError(
+          401,
+          'INVALID_CREDENTIALS',
+          'Username/email atau password salah.',
+        );
+      }
+
+      if (user.isActive === false) {
+        throw new HttpError(
+          403,
+          'ACCOUNT_INACTIVE',
+          'Akun kamu sedang dinonaktifkan.',
+        );
       }
 
       const jti = randomUUID();
@@ -39,6 +56,9 @@ export function createAuthService({ prisma, env }) {
           name: user.name,
           username: user.username,
           email: user.email,
+          role: user.role,
+          memberId: user.memberId,
+          mustChangePassword: user.mustChangePassword,
         },
       };
     },
