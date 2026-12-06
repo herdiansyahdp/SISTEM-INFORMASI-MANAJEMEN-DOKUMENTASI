@@ -32,7 +32,7 @@ export function createAuthService({ prisma, env }) {
         );
       }
 
-      if (!user.isActive === false) {
+      if (user.isActive === false) {
         throw new HttpError(
           403,
           'ACCOUNT_INACTIVE',

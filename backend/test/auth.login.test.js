@@ -10,22 +10,43 @@ let app;
 
 before(async () => {
   const passwordHash = await bcrypt.hash('valid-password', 4);
+
   const user = {
     id: 42,
     name: 'SIMDOK Admin',
     username: 'admin-test',
     email: 'admin-test@example.test',
     passwordHash,
+    isActive: true,
   };
+
+  const inactiveUser = {
+    id: 43,
+    name: 'SIMDOK Inactive',
+    username: 'inactive-test',
+    email: 'inactive-test@example.test',
+    passwordHash,
+    isActive: false,
+  };
+
+  const users = [user, inactiveUser];
 
   const prismaMock = {
     user: {
       findFirst: async ({ where }) => {
         const identifier = where.OR[0].username;
-        return identifier === user.username || identifier === user.email ? user : null;
+
+        return (
+          users.find(
+            (account) =>
+              identifier === account.username ||
+              identifier === account.email,
+          ) ?? null
+        );
       },
     },
   };
+
   app = createApp({
     prismaClient: prismaMock,
     config: { JWT_SECRET: secret, JWT_EXPIRES_IN: '15m' },
@@ -33,7 +54,7 @@ before(async () => {
 });
 
 describe('POST /api/auth/login', () => {
-  it('authenticates a user and returns a signed token with safe user fields', async () => {
+  it('authenticates an active user and returns a signed token with safe user fields', async () => {
     const response = await request(app)
       .post('/api/auth/login')
       .send({ identifier: 'admin-test', password: 'valid-password' });
@@ -60,6 +81,16 @@ describe('POST /api/auth/login', () => {
     assert.equal(response.status, 200);
     assert.equal(response.body.success, true);
     assert.equal(response.body.data.user.email, 'admin-test@example.test');
+  });
+
+  it('rejects login from an inactive account', async () => {
+    const response = await request(app)
+      .post('/api/auth/login')
+      .send({ identifier: 'inactive-test', password: 'valid-password' });
+
+    assert.equal(response.status, 403);
+    assert.equal(response.body.success, false);
+    assert.equal(response.body.error.code, 'ACCOUNT_INACTIVE');
   });
 
   it('rejects an incorrect password with a generic credentials error', async () => {
