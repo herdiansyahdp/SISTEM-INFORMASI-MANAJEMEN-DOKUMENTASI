@@ -63,6 +63,60 @@ export function createAuthService({ prisma, env }) {
       };
     },
 
+    async changePassword({ userId, currentPassword, newPassword }) {
+      const user = await prisma.user.findUnique({
+        where: { id: userId },
+        select: {
+          id: true,
+          passwordHash: true,
+        },
+      });
+
+      if (!user) {
+        throw new HttpError(
+          404,
+          'ACCOUNT_NOT_FOUND',
+          'Akun tidak ditemukan.',
+        );
+      }
+
+      const passwordMatches = await bcrypt.compare(
+        currentPassword,
+        user.passwordHash,
+      );
+
+      if (!passwordMatches) {
+        throw new HttpError(
+          401,
+          'INVALID_CURRENT_PASSWORD',
+          'Password saat ini tidak sesuai.',
+        );
+      }
+
+      const passwordHash = await bcrypt.hash(newPassword, 12);
+
+      try {
+        await prisma.user.update({
+          where: { id: userId },
+          data: {
+            passwordHash,
+            mustChangePassword: false,
+          },
+          select: { id: true },
+        });
+      } catch (error) {
+        if (error?.code === 'P2025') {
+          throw new HttpError(
+            404,
+            'ACCOUNT_NOT_FOUND',
+            'Akun tidak ditemukan.',
+          );
+        }
+
+        throw error;
+      }
+    },
+
     async logout({ jti, expiresAt, userId }) {
       await prisma.revokedToken.upsert({
         where: { jti },
