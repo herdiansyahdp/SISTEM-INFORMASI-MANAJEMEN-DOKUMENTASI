@@ -160,6 +160,12 @@ function authHeader() {
   return `Bearer ${token}`;
 }
 
+function getWithAuth(path) {
+  return request(app)
+    .get(path)
+    .set('Authorization', authHeader());
+}
+
 function validInput(overrides = {}) {
   return {
     name: 'Acara SIMDOK',
@@ -172,8 +178,15 @@ function validInput(overrides = {}) {
 }
 
 describe('/api/events', () => {
-  it('uses default pagination and lists events with their services', async () => {
+  it('requires authentication to list events', async () => {
     const response = await request(app).get('/api/events');
+
+    assert.equal(response.status, 401);
+    assert.equal(response.body.error.code, 'AUTHENTICATION_REQUIRED');
+  });
+
+  it('uses default pagination and lists events with their services', async () => {
+    const response = await getWithAuth('/api/events');
 
     assert.equal(response.status, 200);
     assert.equal(response.body.success, true);
@@ -190,7 +203,7 @@ describe('/api/events', () => {
   });
 
   it('applies requested page and limit to the Prisma query', async () => {
-    const response = await request(app).get('/api/events?page=2&limit=1');
+    const response = await getWithAuth('/api/events?page=2&limit=1');
 
     assert.equal(response.status, 200);
     assert.equal(response.body.data.items.length, 1);
@@ -206,14 +219,14 @@ describe('/api/events', () => {
   });
 
   it('rejects a limit above the maximum', async () => {
-    const response = await request(app).get('/api/events?limit=101');
+    const response = await getWithAuth('/api/events?limit=101');
 
     assert.equal(response.status, 400);
     assert.equal(response.body.error.code, 'VALIDATION_ERROR');
   });
 
   it('accepts the maximum limit', async () => {
-    const response = await request(app).get('/api/events?limit=100');
+    const response = await getWithAuth('/api/events?limit=100');
 
     assert.equal(response.status, 200);
     assert.equal(response.body.data.pagination.limit, 100);
@@ -221,7 +234,7 @@ describe('/api/events', () => {
   });
 
   it('returns one event with its services', async () => {
-    const response = await request(app).get(`/api/events/${existingEvent.id}`);
+    const response = await getWithAuth(`/api/events/${existingEvent.id}`);
 
     assert.equal(response.status, 200);
     assert.equal(response.body.data.name, existingEvent.name);
@@ -229,14 +242,14 @@ describe('/api/events', () => {
   });
 
   it('returns 404 when the event does not exist', async () => {
-    const response = await request(app).get('/api/events/999');
+    const response = await getWithAuth('/api/events/999');
 
     assert.equal(response.status, 404);
     assert.equal(response.body.error.code, 'EVENT_NOT_FOUND');
   });
 
   it('rejects event IDs outside the Prisma Int range', async () => {
-    const response = await request(app).get('/api/events/2147483648');
+    const response = await getWithAuth('/api/events/2147483648');
 
     assert.equal(response.status, 400);
     assert.equal(response.body.error.code, 'VALIDATION_ERROR');

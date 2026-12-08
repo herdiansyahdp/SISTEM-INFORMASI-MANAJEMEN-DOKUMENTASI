@@ -121,7 +121,10 @@ describe('/api/auth/me', () => {
     const response = await request(app).get('/api/auth/me');
 
     assert.equal(response.status, 401);
-    assert.equal(response.body.error.code, 'AUTHENTICATION_REQUIRED');
+    assert.equal(
+      response.body.error.code,
+      'AUTHENTICATION_REQUIRED',
+    );
   });
 });
 
@@ -137,9 +140,10 @@ describe('PATCH /api/auth/me/password', () => {
 
     assert.equal(response.status, 200);
     assert.equal(response.body.success, true);
-    assert.equal(response.body.data.message, 'Password berhasil diubah.');
-
-    assert.notEqual(user.passwordHash, 'new-password-456');
+    assert.equal(
+      response.body.data.message,
+      'Password berhasil diubah.',
+    );
 
     assert.equal(
       await bcrypt.compare('new-password-456', user.passwordHash),
@@ -229,7 +233,10 @@ describe('PATCH /api/auth/me/password', () => {
       });
 
     assert.equal(response.status, 401);
-    assert.equal(response.body.error.code, 'AUTHENTICATION_REQUIRED');
+    assert.equal(
+      response.body.error.code,
+      'AUTHENTICATION_REQUIRED',
+    );
     assert.equal(passwordUpdateData, null);
   });
 });
