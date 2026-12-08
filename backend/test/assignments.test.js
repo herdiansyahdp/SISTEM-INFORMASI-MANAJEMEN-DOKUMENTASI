@@ -139,14 +139,27 @@ function authHeader() {
   return `Bearer ${token}`;
 }
 
+function getWithAuth(path) {
+  return request(app)
+    .get(path)
+    .set('Authorization', authHeader());
+}
+
 function body(overrides = {}) {
   return { memberId: 1, eventId: 11, ...overrides };
 }
 
 describe('/api/assignments', () => {
+  it('requires authentication to list assignments', async () => {
+    const response = await request(app).get('/api/assignments');
+
+    assert.equal(response.status, 401);
+    assert.equal(response.body.error.code, 'AUTHENTICATION_REQUIRED');
+  });
+
   it('lists assignments with pagination and related Member/Event data', async () => {
     resetAssignments([{ id: 100, memberId: 1, eventId: 11 }]);
-    const response = await request(app).get('/api/assignments');
+    const response = await getWithAuth('/api/assignments');
 
     assert.equal(response.status, 200);
     assert.equal(response.body.data.items[0].member.fullName, 'Member One');
@@ -155,8 +168,8 @@ describe('/api/assignments', () => {
   });
 
   it('validates pagination and assignment IDs', async () => {
-    const invalidPage = await request(app).get('/api/assignments?limit=101');
-    const invalidId = await request(app).get('/api/assignments/2147483648');
+    const invalidPage = await getWithAuth('/api/assignments?limit=101');
+    const invalidId = await getWithAuth('/api/assignments/2147483648');
 
     assert.equal(invalidPage.status, 400);
     assert.equal(invalidId.status, 400);
@@ -165,8 +178,8 @@ describe('/api/assignments', () => {
 
   it('returns assignment details or 404 when absent', async () => {
     resetAssignments([{ id: 100, memberId: 1, eventId: 11 }]);
-    const found = await request(app).get('/api/assignments/100');
-    const missing = await request(app).get('/api/assignments/999');
+    const found = await getWithAuth('/api/assignments/100');
+    const missing = await getWithAuth('/api/assignments/999');
 
     assert.equal(found.status, 200);
     assert.equal(found.body.data.id, 100);

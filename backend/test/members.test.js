@@ -118,9 +118,22 @@ function authHeader() {
   return `Bearer ${token}`;
 }
 
+function getWithAuth(path) {
+  return request(app)
+    .get(path)
+    .set('Authorization', authHeader());
+}
+
 describe('/api/members', () => {
-  it('lists members with dynamic statuses and gives active status priority', async () => {
+  it('requires authentication to list members', async () => {
     const response = await request(app).get('/api/members');
+
+    assert.equal(response.status, 401);
+    assert.equal(response.body.error.code, 'AUTHENTICATION_REQUIRED');
+  });
+
+  it('lists members with dynamic statuses and gives active status priority', async () => {
+    const response = await getWithAuth('/api/members');
 
     assert.equal(response.status, 200);
     assert.deepEqual(response.body.data.pagination, {
@@ -139,7 +152,7 @@ describe('/api/members', () => {
   });
 
   it('paginates the member list and applies the query to Prisma', async () => {
-    const response = await request(app).get('/api/members?page=2&limit=2');
+    const response = await getWithAuth('/api/members?page=2&limit=2');
 
     assert.equal(response.status, 200);
     assert.equal(response.body.data.items.length, 2);
@@ -154,14 +167,14 @@ describe('/api/members', () => {
   });
 
   it('rejects pagination above the maximum limit', async () => {
-    const response = await request(app).get('/api/members?limit=101');
+    const response = await getWithAuth('/api/members?limit=101');
 
     assert.equal(response.status, 400);
     assert.equal(response.body.error.code, 'VALIDATION_ERROR');
   });
 
   it('returns member detail with status based on assignments', async () => {
-    const response = await request(app).get('/api/members/2');
+    const response = await getWithAuth('/api/members/2');
 
     assert.equal(response.status, 200);
     assert.equal(response.body.data.id, 2);
@@ -169,8 +182,8 @@ describe('/api/members', () => {
   });
 
   it('returns 404 for a missing member and rejects IDs outside Prisma Int', async () => {
-    const missing = await request(app).get('/api/members/200');
-    const invalidId = await request(app).get('/api/members/2147483648');
+    const missing = await getWithAuth('/api/members/200');
+    const invalidId = await getWithAuth('/api/members/2147483648');
 
     assert.equal(missing.status, 404);
     assert.equal(missing.body.error.code, 'MEMBER_NOT_FOUND');
