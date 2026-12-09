@@ -130,9 +130,27 @@ before(() => {
       findUnique: async () => null,
     },
     user: {
-      findUnique: async ({ where }) => where.id === 9
-        ? { id: 9, name: 'Event Admin', username: 'event-admin', email: 'event@example.test' }
-        : null,
+      findUnique: async ({ where }) => {
+        if (where.id === 9) {
+          return {
+            id: 9,
+            name: 'Event Admin',
+            username: 'event-admin',
+            email: 'event@example.test',
+            role: 'ADMIN',
+          };
+        }
+        if (where.id === 10) {
+          return {
+            id: 10,
+            name: 'Event Member',
+            username: 'event-member',
+            email: 'event-member@example.test',
+            role: 'ANGGOTA',
+          };
+        }
+        return null;
+      },
     },
   };
   prismaMock.$queryRaw = async (query) => {
@@ -151,9 +169,9 @@ before(() => {
   app = createApp({ prismaClient: prismaMock, config });
 });
 
-function authHeader() {
+function authHeader(subject = '9') {
   const token = jwt.sign({}, secret, {
-    subject: '9',
+    subject,
     jwtid: '123e4567-e89b-42d3-a456-426614174999',
     expiresIn: '5m',
   });
@@ -493,5 +511,26 @@ describe('/api/events', () => {
     assert.equal(updateResponse.body.error.code, 'AUTHENTICATION_REQUIRED');
     assert.equal(deleteResponse.status, 401);
     assert.equal(deleteResponse.body.error.code, 'AUTHENTICATION_REQUIRED');
+  });
+
+  it('allows ANGGOTA to read events but forbids mutations with 403', async () => {
+    const memberAuth = authHeader('10');
+    const listResponse = await request(app).get('/api/events').set('Authorization', memberAuth);
+    const createResponse = await request(app).post('/api/events').set('Authorization', memberAuth).send(validInput());
+    const updateResponse = await request(app)
+      .put(`/api/events/${existingEvent.id}`)
+      .set('Authorization', memberAuth)
+      .send(validInput());
+    const deleteResponse = await request(app)
+      .delete(`/api/events/${existingEvent.id}`)
+      .set('Authorization', memberAuth);
+
+    assert.equal(listResponse.status, 200);
+    assert.equal(createResponse.status, 403);
+    assert.equal(createResponse.body.error.code, 'FORBIDDEN');
+    assert.equal(updateResponse.status, 403);
+    assert.equal(updateResponse.body.error.code, 'FORBIDDEN');
+    assert.equal(deleteResponse.status, 403);
+    assert.equal(deleteResponse.body.error.code, 'FORBIDDEN');
   });
 });

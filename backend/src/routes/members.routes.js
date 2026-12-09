@@ -1,5 +1,6 @@
 import { Router } from 'express';
 import { createMembersController } from '../controllers/members.controller.js';
+import { authorize } from '../middlewares/authorize.js';
 import { requirePasswordChangeComplete } from '../middlewares/requirePasswordChangeComplete.js';
 
 export default function membersRouter({ memberService, authenticate }) {
@@ -10,9 +11,9 @@ export default function membersRouter({ memberService, authenticate }) {
 
   router.get('/', controller.list);
   router.get('/:id', controller.getById);
-  router.post('/', controller.create);
-  router.put('/:id', controller.update);
-  router.delete('/:id', controller.delete);
+  router.post('/', authorize('ADMIN'), controller.create);
+  router.put('/:id', authorize('ADMIN'), controller.update);
+  router.delete('/:id', authorize('ADMIN'), controller.delete);
 
   return router;
 }
