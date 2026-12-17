@@ -9,6 +9,7 @@ export default function dashboardRouter({ dashboardService, authenticate }) {
 
   router.use(authenticate, requirePasswordChangeComplete);
   router.get('/admin', authorize('ADMIN'), controller.admin);
+  router.get('/me', authorize('ANGGOTA'), controller.me);
 
   return router;
 }

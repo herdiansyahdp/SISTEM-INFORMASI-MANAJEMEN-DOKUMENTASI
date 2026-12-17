@@ -187,5 +187,72 @@ export function createDashboardService({ prisma, clock = () => new Date() }) {
         lowStockEquipment,
       };
     },
+
+    async getMemberDashboard(memberId) {
+      if (!memberId) {
+        return {
+          upcomingAssignments: [],
+          pendingConfirmations: [],
+          activeAssignments: [],
+          recentNotifications: [],
+          unreadCount: 0,
+        };
+      }
+
+      const now = clock();
+      const assignments = await prisma.assignment.findMany({
+        where: { memberId },
+        orderBy: [{ event: { startTime: 'asc' } }, { id: 'asc' }],
+        select: {
+          id: true,
+          eventId: true,
+          eventTaskId: true,
+          memberId: true,
+          status: true,
+          rejectionReason: true,
+          confirmationDeadline: true,
+          createdAt: true,
+          updatedAt: true,
+          event: { select: { id: true, name: true, startTime: true, endTime: true } },
+          eventTask: {
+            select: {
+              id: true,
+              roleNote: true,
+              status: true,
+              service: { select: { id: true, name: true } },
+            },
+          },
+        },
+      });
+
+      const pendingConfirmations = [];
+      const activeAssignments = [];
+      const upcomingAssignments = [];
+
+      for (const assignment of assignments) {
+        if (assignment.status === 'MENUNGGU_KONFIRMASI') {
+          pendingConfirmations.push(assignment);
+        }
+        if (assignment.status === 'DITERIMA' || assignment.status === 'BERJALAN') {
+          activeAssignments.push(assignment);
+        }
+        const isTerminal =
+          assignment.status === 'DITOLAK'
+          || assignment.status === 'DIBATALKAN'
+          || assignment.status === 'SELESAI';
+        if (!isTerminal && assignment.event && new Date(assignment.event.endTime) > now) {
+          upcomingAssignments.push(assignment);
+        }
+      }
+
+      return {
+        upcomingAssignments,
+        pendingConfirmations,
+        activeAssignments,
+        // Notification module/table is not yet in schema.prisma; safe empty fallback.
+        recentNotifications: [],
+        unreadCount: 0,
+      };
+    },
   };
 }
