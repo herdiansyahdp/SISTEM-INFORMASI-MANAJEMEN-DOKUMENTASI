@@ -10,6 +10,8 @@ import membersRouter from './routes/members.routes.js';
 import assignmentsRouter from './routes/assignments.routes.js';
 import eventTasksRouter from './routes/event-tasks.routes.js';
 import adminRouter from './routes/admin.routes.js';
+import servicesRouter from './routes/services.routes.js';
+import equipmentRouter from './routes/equipment.routes.js';
 
 import { createAuthService } from './services/auth.service.js';
 import { createEventService } from './services/event.service.js';
@@ -17,6 +19,8 @@ import { createMemberService } from './services/member.service.js';
 import { createAssignmentService } from './services/assignment.service.js';
 import { createAccountService } from './services/account.service.js';
 import { createEventTaskService } from './services/event-task.service.js';
+import { createServiceService } from './services/service.service.js';
+import { createEquipmentService } from './services/equipment.service.js';
 
 import { prisma } from './config/prisma.js';
 import { env } from './config/env.js';
@@ -30,6 +34,8 @@ export function createApp({ prismaClient = prisma, config = env } = {}) {
   const assignmentService = createAssignmentService({ prisma: prismaClient });
   const accountService = createAccountService({ prisma: prismaClient });
   const eventTaskService = createEventTaskService({ prisma: prismaClient });
+  const serviceService = createServiceService({ prisma: prismaClient });
+  const equipmentService = createEquipmentService({ prisma: prismaClient });
 
   const authenticateMiddleware = createAuthenticate({
     database: prismaClient,
@@ -65,6 +71,14 @@ export function createApp({ prismaClient = prisma, config = env } = {}) {
   }));
   app.use('/api/admin', adminRouter({
     accountService,
+    authenticate: authenticateMiddleware,
+  }));
+  app.use('/api/services', servicesRouter({
+    serviceService,
+    authenticate: authenticateMiddleware,
+  }));
+  app.use('/api/equipment', equipmentRouter({
+    equipmentService,
     authenticate: authenticateMiddleware,
   }));
 
