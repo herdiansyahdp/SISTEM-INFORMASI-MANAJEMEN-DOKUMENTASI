@@ -20,20 +20,38 @@ enum Role {
   ANGGOTA
 }
 
+enum EventTaskStatus {
+  BELUM_DIMULAI
+  SIAP_DIKERJAKAN
+  BERJALAN
+  SELESAI
+  DIBATALKAN
+}
+
+enum AssignmentStatus {
+  MENUNGGU_KONFIRMASI
+  DITERIMA
+  DITOLAK
+  BERJALAN
+  SELESAI
+  DIBATALKAN
+}
+
 model User {
-  id                 Int            @id @default(autoincrement())
-  name               String         @db.VarChar(120)
-  username           String         @unique @db.VarChar(50)
-  email              String         @unique @db.VarChar(191)
-  passwordHash       String         @map("password_hash") @db.VarChar(255)
-  role               Role           @default(ANGGOTA)
-  memberId           Int?           @unique @map("member_id")
-  isActive           Boolean        @default(true) @map("is_active")
-  mustChangePassword Boolean        @default(false) @map("must_change_password")
-  member             Member?        @relation(fields: [memberId], references: [id], onDelete: Restrict)
-  createdAt          DateTime       @default(now()) @map("created_at")
-  updatedAt          DateTime       @updatedAt @map("updated_at")
-  revokedTokens      RevokedToken[]
+  id                      Int                       @id @default(autoincrement())
+  name                    String                    @db.VarChar(120)
+  username                String                    @unique @db.VarChar(50)
+  email                   String                    @unique @db.VarChar(191)
+  passwordHash            String                    @map("password_hash") @db.VarChar(255)
+  role                    Role                      @default(ANGGOTA)
+  memberId                Int?                      @unique @map("member_id")
+  isActive                Boolean                   @default(true) @map("is_active")
+  mustChangePassword      Boolean                   @default(false) @map("must_change_password")
+  member                  Member?                   @relation(fields: [memberId], references: [id], onDelete: Restrict)
+  createdAt               DateTime                  @default(now()) @map("created_at")
+  updatedAt               DateTime                  @updatedAt @map("updated_at")
+  revokedTokens           RevokedToken[]
+  assignmentStatusChanges AssignmentStatusHistory[]
 
   @@map("users")
 }
@@ -61,15 +79,17 @@ model Event {
   services    EventService[]
   assignments Assignment[]
   equipment   EventEquipment[]
+  tasks       EventTask[]
 
   @@index([startTime, endTime])
   @@map("events")
 }
 
 model Service {
-  id     Int            @id @default(autoincrement())
-  name   Division       @unique
-  events EventService[]
+  id         Int            @id @default(autoincrement())
+  name       Division       @unique
+  events     EventService[]
+  eventTasks EventTask[]
 
   @@map("services")
 }
@@ -86,6 +106,27 @@ model EventService {
   @@map("event_services")
 }
 
+model EventTask {
+  id                  Int             @id @default(autoincrement())
+  eventId             Int             @map("event_id")
+  serviceId           Int             @map("service_id")
+  requiredMemberCount Int             @default(1) @map("required_member_count")
+  roleNote            String?         @map("role_note") @db.VarChar(255)
+  staffingDeadline    DateTime?       @map("staffing_deadline")
+  status              EventTaskStatus @default(BELUM_DIMULAI)
+  event               Event           @relation(fields: [eventId], references: [id], onDelete: Restrict)
+  service             Service         @relation(fields: [serviceId], references: [id], onDelete: Restrict)
+  assignments         Assignment[]
+  createdAt           DateTime        @default(now()) @map("created_at")
+  updatedAt           DateTime        @updatedAt @map("updated_at")
+
+  @@index([status])
+  @@index([eventId, status])
+  @@index([serviceId, status])
+  @@index([staffingDeadline])
+  @@map("event_tasks")
+}
+
 model Member {
   id          Int          @id @default(autoincrement())
   fullName    String       @map("full_name") @db.VarChar(150)
@@ -93,24 +134,49 @@ model Member {
   createdAt   DateTime     @default(now()) @map("created_at")
   updatedAt   DateTime     @updatedAt @map("updated_at")
   assignments Assignment[]
-  user User?
+  user        User?
 
   @@index([division])
   @@map("members")
 }
 
 model Assignment {
-  id        Int      @id @default(autoincrement())
-  eventId   Int      @map("event_id")
-  memberId  Int      @map("member_id")
-  event     Event    @relation(fields: [eventId], references: [id], onDelete: Cascade)
-  member    Member   @relation(fields: [memberId], references: [id], onDelete: Cascade)
-  createdAt DateTime @default(now()) @map("created_at")
-  updatedAt DateTime @updatedAt @map("updated_at")
+  id                   Int                       @id @default(autoincrement())
+  eventId              Int                       @map("event_id")
+  eventTaskId          Int?                      @map("event_task_id")
+  memberId             Int                       @map("member_id")
+  status               AssignmentStatus          @default(MENUNGGU_KONFIRMASI)
+  rejectionReason      String?                   @map("rejection_reason") @db.VarChar(500)
+  confirmationDeadline DateTime?                 @map("confirmation_deadline")
+  event                Event                     @relation(fields: [eventId], references: [id], onDelete: Cascade)
+  eventTask            EventTask?                @relation(fields: [eventTaskId], references: [id], onDelete: Restrict)
+  member               Member                    @relation(fields: [memberId], references: [id], onDelete: Cascade)
+  statusHistory        AssignmentStatusHistory[]
+  createdAt            DateTime                  @default(now()) @map("created_at")
+  updatedAt            DateTime                  @updatedAt @map("updated_at")
 
   @@unique([eventId, memberId])
   @@index([memberId])
+  @@index([memberId, status])
+  @@index([eventTaskId, status])
+  @@index([status, confirmationDeadline])
   @@map("assignments")
+}
+
+model AssignmentStatusHistory {
+  id              Int               @id @default(autoincrement())
+  assignmentId    Int               @map("assignment_id")
+  fromStatus      AssignmentStatus? @map("from_status")
+  toStatus        AssignmentStatus  @map("to_status")
+  rejectionReason String?           @map("rejection_reason") @db.VarChar(500)
+  changedByUserId Int?              @map("changed_by_user_id")
+  assignment      Assignment        @relation(fields: [assignmentId], references: [id], onDelete: Restrict)
+  changedByUser   User?             @relation(fields: [changedByUserId], references: [id], onDelete: SetNull)
+  createdAt       DateTime          @default(now()) @map("created_at")
+
+  @@index([assignmentId, createdAt])
+  @@index([changedByUserId])
+  @@map("assignment_status_history")
 }
 
 model Equipment {

@@ -1,6 +1,7 @@
 
 import { Router } from 'express';
 import { createAssignmentsController } from '../controllers/assignments.controller.js';
+import { authorize } from '../middlewares/authorize.js';
 import { requirePasswordChangeComplete } from '../middlewares/requirePasswordChangeComplete.js';
 
 export default function assignmentsRouter({ assignmentService, authenticate }) {
@@ -11,9 +12,9 @@ export default function assignmentsRouter({ assignmentService, authenticate }) {
 
   router.get('/', controller.list);
   router.get('/:id', controller.getById);
-  router.post('/', controller.create);
-  router.put('/:id', controller.update);
-  router.delete('/:id', controller.delete);
+  router.post('/', authorize('ADMIN'), controller.create);
+  router.put('/:id', authorize('ADMIN'), controller.update);
+  router.delete('/:id', authorize('ADMIN'), controller.delete);
 
   return router;
 }

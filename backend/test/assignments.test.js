@@ -101,9 +101,27 @@ beforeEach(() => {
     },
     revokedToken: { findUnique: async () => null },
     user: {
-      findUnique: async ({ where }) => where.id === 99
-        ? { id: 99, name: 'Assignment Admin', username: 'assignment-admin', email: 'assignment@example.test' }
-        : null,
+      findUnique: async ({ where }) => {
+        if (where.id === 99) {
+          return {
+            id: 99,
+            name: 'Assignment Admin',
+            username: 'assignment-admin',
+            email: 'assignment@example.test',
+            role: 'ADMIN',
+          };
+        }
+        if (where.id === 100) {
+          return {
+            id: 100,
+            name: 'Assignment Member',
+            username: 'assignment-member',
+            email: 'assignment-member@example.test',
+            role: 'ANGGOTA',
+          };
+        }
+        return null;
+      },
     },
   };
   prismaMock.$queryRaw = async (query) => {
@@ -130,9 +148,9 @@ beforeEach(() => {
   app = createApp({ prismaClient: prismaMock, config });
 });
 
-function authHeader() {
+function authHeader(subject = '99') {
   const token = jwt.sign({}, secret, {
-    subject: '99',
+    subject,
     jwtid: '123e4567-e89b-42d3-a456-426614174222',
     expiresIn: '5m',
   });
@@ -333,5 +351,21 @@ describe('/api/assignments', () => {
     assert.equal(create.status, 401);
     assert.equal(update.status, 401);
     assert.equal(remove.status, 401);
+  });
+
+  it('allows ANGGOTA to read assignments but forbids mutations with 403', async () => {
+    const memberAuth = authHeader('100');
+    const list = await request(app).get('/api/assignments').set('Authorization', memberAuth);
+    const create = await request(app).post('/api/assignments').set('Authorization', memberAuth).send(body());
+    const update = await request(app).put('/api/assignments/1').set('Authorization', memberAuth).send(body());
+    const remove = await request(app).delete('/api/assignments/1').set('Authorization', memberAuth);
+
+    assert.equal(list.status, 200);
+    assert.equal(create.status, 403);
+    assert.equal(create.body.error.code, 'FORBIDDEN');
+    assert.equal(update.status, 403);
+    assert.equal(update.body.error.code, 'FORBIDDEN');
+    assert.equal(remove.status, 403);
+    assert.equal(remove.body.error.code, 'FORBIDDEN');
   });
 });
