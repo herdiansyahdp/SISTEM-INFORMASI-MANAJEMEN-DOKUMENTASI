@@ -8,6 +8,7 @@ import healthRouter from './routes/health.routes.js';
 import authRouter from './routes/auth.routes.js';
 import membersRouter from './routes/members.routes.js';
 import assignmentsRouter from './routes/assignments.routes.js';
+import eventTasksRouter from './routes/event-tasks.routes.js';
 import adminRouter from './routes/admin.routes.js';
 
 import { createAuthService } from './services/auth.service.js';
@@ -15,6 +16,7 @@ import { createEventService } from './services/event.service.js';
 import { createMemberService } from './services/member.service.js';
 import { createAssignmentService } from './services/assignment.service.js';
 import { createAccountService } from './services/account.service.js';
+import { createEventTaskService } from './services/event-task.service.js';
 
 import { prisma } from './config/prisma.js';
 import { env } from './config/env.js';
@@ -27,6 +29,7 @@ export function createApp({ prismaClient = prisma, config = env } = {}) {
   const memberService = createMemberService({ prisma: prismaClient });
   const assignmentService = createAssignmentService({ prisma: prismaClient });
   const accountService = createAccountService({ prisma: prismaClient });
+  const eventTaskService = createEventTaskService({ prisma: prismaClient });
 
   const authenticateMiddleware = createAuthenticate({
     database: prismaClient,
@@ -56,6 +59,10 @@ export function createApp({ prismaClient = prisma, config = env } = {}) {
     assignmentService,
     authenticate: authenticateMiddleware,
   }));
+  app.use('/api/event-tasks', eventTasksRouter({
+    eventTaskService,
+    authenticate: authenticateMiddleware,
+  }));
   app.use('/api/admin', adminRouter({
     accountService,
     authenticate: authenticateMiddleware,
@@ -65,6 +72,7 @@ export function createApp({ prismaClient = prisma, config = env } = {}) {
     success: false,
     error: { code: 'NOT_FOUND', message: 'Route not found' },
   }));
+
 
   app.use(errorHandler);
 
