@@ -67,9 +67,9 @@ src/
 ## 5. Konvensi Database & Migration
 
 - Semua perubahan skema lewat `prisma migrate dev --name <nama>`, jangan edit SQL migration yang sudah di-commit.
-- Urutan migration per DATABASE_DESIGN.md §7 (M1 role/akun → M2a struktur task/assignment → M2b backfill → M2c constraint/drop struktur lama → M3 notifikasi → M4 event/member).
-- Backfill data dilakukan melalui script terkontrol dengan laporan preview; jangan menyimpulkan status Assignment lama hanya dari tanggal event.
-- Migration untuk generated column `active_flag` dan unique index dapat memerlukan SQL migration manual yang kompatibel dengan MariaDB; jangan mengedit migration yang sudah diterapkan di database bersama.
+- Untuk kebutuhan UAS, gunakan skema Prisma yang saat ini ada sebagai acuan. Buat migration baru hanya jika perubahan kode memang memerlukannya.
+- Jangan menjalankan rangkaian migration/backfill lama (M1–M4) sebagai pekerjaan wajib UAS. Hindari perubahan skema besar yang tidak dibutuhkan fitur berjalan.
+- Sebelum migration yang mengubah atau menghapus data, buat backup dan uji pada database salinan.
 - `prisma db seed` untuk: katalog service (upsert, eksisting **[FAKTA]**) + akun ADMIN dari env.
 - Naming: tabel jamak snake_case, kolom snake_case, Prisma model PascalCase dengan `@map`.
 
