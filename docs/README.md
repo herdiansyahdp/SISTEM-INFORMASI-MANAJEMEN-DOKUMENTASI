@@ -1,4 +1,4 @@
-# Dokumentasi SIMDOK (Versi Ringkas UAS)
+# Dokumentasi SIMDOK 
 
 Dokumentasi ini dipangkas agar fokus pada kebutuhan implementasi dan demonstrasi UAS.
 
