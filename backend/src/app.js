@@ -12,6 +12,8 @@ import eventTasksRouter from './routes/event-tasks.routes.js';
 import adminRouter from './routes/admin.routes.js';
 import servicesRouter from './routes/services.routes.js';
 import equipmentRouter from './routes/equipment.routes.js';
+import eventEquipmentRouter from './routes/event-equipment.routes.js';
+import dashboardRouter from './routes/dashboard.routes.js';
 
 import { createAuthService } from './services/auth.service.js';
 import { createEventService } from './services/event.service.js';
@@ -21,6 +23,8 @@ import { createAccountService } from './services/account.service.js';
 import { createEventTaskService } from './services/event-task.service.js';
 import { createServiceService } from './services/service.service.js';
 import { createEquipmentService } from './services/equipment.service.js';
+import { createEventEquipmentService } from './services/event-equipment.service.js';
+import { createDashboardService } from './services/dashboard.service.js';
 
 import { prisma } from './config/prisma.js';
 import { env } from './config/env.js';
@@ -36,6 +40,8 @@ export function createApp({ prismaClient = prisma, config = env } = {}) {
   const eventTaskService = createEventTaskService({ prisma: prismaClient });
   const serviceService = createServiceService({ prisma: prismaClient });
   const equipmentService = createEquipmentService({ prisma: prismaClient });
+  const eventEquipmentService = createEventEquipmentService({ prisma: prismaClient });
+  const dashboardService = createDashboardService({ prisma: prismaClient });
 
   const authenticateMiddleware = createAuthenticate({
     database: prismaClient,
@@ -51,6 +57,10 @@ export function createApp({ prismaClient = prisma, config = env } = {}) {
   app.use('/api/health', healthRouter);
   app.use('/api/auth', authRouter({
     authService,
+    authenticate: authenticateMiddleware,
+  }));
+  app.use('/api/events/:eventId/equipment', eventEquipmentRouter({
+    eventEquipmentService,
     authenticate: authenticateMiddleware,
   }));
   app.use('/api/events', eventsRouter({
@@ -75,6 +85,10 @@ export function createApp({ prismaClient = prisma, config = env } = {}) {
   }));
   app.use('/api/services', servicesRouter({
     serviceService,
+    authenticate: authenticateMiddleware,
+  }));
+  app.use('/api/dashboard', dashboardRouter({
+    dashboardService,
     authenticate: authenticateMiddleware,
   }));
   app.use('/api/equipment', equipmentRouter({
