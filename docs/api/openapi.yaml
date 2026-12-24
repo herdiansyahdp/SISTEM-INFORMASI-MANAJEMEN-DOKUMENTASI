@@ -1,1178 +1,4471 @@
 openapi: 3.0.3
 info:
   title: SIMDOK API
-  version: 3.1.0
-  description: |
-    Dokumentasi API berdasarkan implementasi backend SIMDOK saat ini.
-    Base path seluruh endpoint adalah /api. Response menggunakan envelope:
-    sukses: { success: true, data: ... }
-    gagal: { success: false, error: { code, message, details? } }.
+  version: 3.2.0
+  description: |-
+    Kontrak API berbasis audit statis kode baseline main 0d4747d13eb9444d287f6618822808a54396d3a8 dan PRD penugasan sederhana, tanggal 24 Desember 2026. Sebanyak 39 operasi tersedia sebagai route, bukan jaminan lulus runtime.
+
+    Base URL memuat /api; jangan menambahkan /api dua kali. Sukses bisnis {success: true, data: ...}; health merupakan pengecualian. Error {success: false, error: {code, message, details?}}. details umumnya hanya pada validasi Zod. Seluruh endpoint terlindungi menggunakan JWT Bearer; 401 MUST_CHANGE_PASSWORD diarahkan ke halaman ganti password (bukan logout); 401 INVALID_CURRENT_PASSWORD ditampilkan pada form.
+
+    Arti x-status-integrasi: kandidat = bentuk kontrak sesuai audit statis, uji runtime sebelum dipakai; perlu-review-akses = data/mutasi aktual perlu pembatasan role/objek; terblokir = masalah implementasi atau keamanan, mock dulu; terbatas = hanya sebagian data sesuai P0; di-luar-p0 = fitur P1. x-role-aktual menunjukkan middleware yang ada, bukan target keamanan. x-role-frontend-p0 adalah acuan penggunaan UI, bukan kontrol akses server. x-error-codes merangkum kode error yang dipetakan di implementasi; error tak tertangani menjadi INTERNAL_SERVER_ERROR.
+
+    Frontend P0 tidak mengimplementasikan konfirmasi/penolakan/progres tugas, notifikasi, atau EventTask sebagai dependency. Tidak ada /assignments/my maupun route notifikasi pada baseline; gunakan /dashboard/me untuk penugasan pribadi. Dokumentasi tidak mengubah backend. Pastikan seed admin, query daftar akun, dan akses penugasan diperbaiki sebelum demonstrasi.
+
+    Semua example adalah data simulasi, bukan kredensial nyata, hasil test, atau ID yang harus di-hardcode. Contoh 200 daftar akun adalah rancangan mock setelah blocker select schema ditangani. Password pada contoh adalah placeholder; jangan gunakan pada akun nyata.
 servers:
-  - url: http://localhost:3000/api
-    description: Pengembangan lokal
-
+- url: http://localhost:3000/api
+  description: Pengembangan lokal
 tags:
-  - name: Health
-  - name: Auth
-  - name: Accounts
-  - name: Members
-  - name: Services
-  - name: Events
-  - name: Event Tasks
-  - name: Assignments
-  - name: Equipment
-  - name: Event Equipment
-  - name: Dashboard
-
+- name: Health
+- name: Auth
+- name: Accounts
+- name: Members
+- name: Services
+- name: Events
+- name: Event Tasks
+- name: Assignments
+- name: Equipment
+- name: Event Equipment
+- name: Dashboard
 security:
-  - bearerAuth: []
-
+- bearerAuth: []
 paths:
   /health:
     get:
-      tags: [Health]
-      summary: Pemeriksaan kesehatan API
+      tags:
+      - Health
+      operationId: getHealth
+      summary: Pemeriksaan aplikasi HTTP
+      description: |-
+        Bukan pemeriksaan koneksi database.
+
+        Endpoint publik.
+
+        Prioritas P0; integrasi kandidat. Frontend P0: PUBLIK.
+      x-prioritas: P0
+      x-status-integrasi: kandidat
+      x-role-aktual:
+      - PUBLIK
+      x-role-frontend-p0:
+      - PUBLIK
       security: []
       responses:
         '200':
-          description: API aktif
-
+          description: Operasi berhasil.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Health'
+              example:
+                status: ok
+                service: simdok-api
+                timestamp: '2026-12-24T10:00:00.000Z'
+      x-error-codes: {}
   /auth/login:
     post:
-      tags: [Auth]
+      tags:
+      - Auth
+      operationId: login
       summary: Login menggunakan username atau email
+      description: |-
+        Response data.user.mustChangePassword menentukan pengalihan ke halaman ganti password.
+
+        Endpoint publik.
+
+        Prioritas P0; integrasi kandidat. Frontend P0: PUBLIK.
+      x-prioritas: P0
+      x-status-integrasi: kandidat
+      x-role-aktual:
+      - PUBLIK
+      x-role-frontend-p0:
+      - PUBLIK
       security: []
       requestBody:
         required: true
         content:
           application/json:
             schema:
-              type: object
-              required: [identifier, password]
-              additionalProperties: false
-              properties:
-                identifier:
-                  type: string
-                  minLength: 1
-                  maxLength: 191
-                  description: Username atau email.
-                password:
-                  type: string
-                  minLength: 1
-                  maxLength: 72
+              $ref: '#/components/schemas/LoginInput'
       responses:
         '200':
-          description: Login berhasil
+          description: Operasi berhasil.
           content:
             application/json:
               schema:
                 allOf:
-                  - $ref: '#/components/schemas/Success'
-                  - type: object
-                    properties:
-                      data:
-                        $ref: '#/components/schemas/LoginData'
-        '400': { $ref: '#/components/responses/ValidationError' }
-        '401': { $ref: '#/components/responses/InvalidCredentials' }
-        '403': { $ref: '#/components/responses/Forbidden' }
-
+                - $ref: '#/components/schemas/Success'
+                - type: object
+                  required:
+                  - data
+                  properties:
+                    data:
+                      $ref: '#/components/schemas/LoginData'
+              example:
+                success: true
+                data:
+                  accessToken: <jwt-demo>
+                  tokenType: Bearer
+                  expiresIn: 8h
+                  user:
+                    id: 2
+                    name: Anggota Demo
+                    username: anggota.demo
+                    email: anggota@example.test
+                    role: ANGGOTA
+                    memberId: 1
+                    mustChangePassword: false
+        '400':
+          $ref: '#/components/responses/ValidationError'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+        '500':
+          $ref: '#/components/responses/InternalServerError'
+      x-error-codes:
+        '400':
+        - VALIDATION_ERROR
+        - INVALID_JSON
+        '401':
+        - INVALID_CREDENTIALS
+        '403':
+        - ACCOUNT_INACTIVE
+        '500':
+        - INTERNAL_SERVER_ERROR
   /auth/me:
     get:
-      tags: [Auth]
-      summary: Mendapatkan profil akun yang sedang login
+      tags:
+      - Auth
+      operationId: getProfile
+      summary: Mendapatkan profil pengguna
+      description: |-
+        Akses aktual: ADMIN, ANGGOTA. Dapat diakses walaupun mustChangePassword=true (dengan token valid).
+
+        Prioritas P0; integrasi kandidat. Frontend P0: ADMIN, ANGGOTA.
+      x-prioritas: P0
+      x-status-integrasi: kandidat
+      x-role-aktual:
+      - ADMIN
+      - ANGGOTA
+      x-role-frontend-p0:
+      - ADMIN
+      - ANGGOTA
       responses:
         '200':
-          description: Profil akun
+          description: Operasi berhasil.
           content:
             application/json:
               schema:
                 allOf:
-                  - $ref: '#/components/schemas/Success'
-                  - type: object
-                    properties:
-                      data:
-                        $ref: '#/components/schemas/AuthUser'
-        '401': { $ref: '#/components/responses/Unauthorized' }
-
+                - $ref: '#/components/schemas/Success'
+                - type: object
+                  required:
+                  - data
+                  properties:
+                    data:
+                      $ref: '#/components/schemas/AuthUser'
+              example:
+                success: true
+                data:
+                  id: 2
+                  name: Anggota Demo
+                  username: anggota.demo
+                  email: anggota@example.test
+                  role: ANGGOTA
+                  memberId: 1
+                  mustChangePassword: false
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+        '500':
+          $ref: '#/components/responses/InternalServerError'
+      x-error-codes:
+        '401':
+        - AUTHENTICATION_REQUIRED
+        - INVALID_TOKEN
+        - TOKEN_REVOKED
+        '403':
+        - ACCOUNT_INACTIVE
+        '500':
+        - INTERNAL_SERVER_ERROR
   /auth/me/password:
     patch:
-      tags: [Auth]
-      summary: Mengubah password akun sendiri
+      tags:
+      - Auth
+      operationId: changePassword
+      summary: Mengubah password sendiri
+      description: |-
+        INVALID_CURRENT_PASSWORD bukan sesi kedaluwarsa. Setelah sukses, panggil GET /auth/me untuk memperbarui mustChangePassword.
+
+        Akses aktual: ADMIN, ANGGOTA. Dapat diakses walaupun mustChangePassword=true (dengan token valid).
+
+        Prioritas P0; integrasi kandidat. Frontend P0: ADMIN, ANGGOTA.
+      x-prioritas: P0
+      x-status-integrasi: kandidat
+      x-role-aktual:
+      - ADMIN
+      - ANGGOTA
+      x-role-frontend-p0:
+      - ADMIN
+      - ANGGOTA
       requestBody:
         required: true
         content:
           application/json:
             schema:
-              type: object
-              required: [currentPassword, newPassword]
-              additionalProperties: false
-              properties:
-                currentPassword: { type: string, minLength: 1, maxLength: 72 }
-                newPassword: { type: string, minLength: 8, maxLength: 72 }
+              $ref: '#/components/schemas/ChangePasswordInput'
       responses:
-        '200': { $ref: '#/components/responses/SuccessMessage' }
-        '400': { $ref: '#/components/responses/ValidationError' }
-        '401': { $ref: '#/components/responses/Unauthorized' }
-
+        '200':
+          description: Password berhasil diubah.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/SuccessMessageBody'
+              example:
+                success: true
+                data:
+                  message: Password berhasil diubah.
+        '400':
+          $ref: '#/components/responses/ValidationError'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+        '404':
+          $ref: '#/components/responses/NotFound'
+        '500':
+          $ref: '#/components/responses/InternalServerError'
+      x-error-codes:
+        '400':
+        - VALIDATION_ERROR
+        - INVALID_JSON
+        '401':
+        - AUTHENTICATION_REQUIRED
+        - INVALID_TOKEN
+        - TOKEN_REVOKED
+        - INVALID_CURRENT_PASSWORD
+        '403':
+        - ACCOUNT_INACTIVE
+        '404':
+        - ACCOUNT_NOT_FOUND
+        '500':
+        - INTERNAL_SERVER_ERROR
   /auth/logout:
     post:
-      tags: [Auth]
-      summary: Logout dan mencabut token
-      responses:
-        '200': { $ref: '#/components/responses/SuccessMessage' }
-        '401': { $ref: '#/components/responses/Unauthorized' }
+      tags:
+      - Auth
+      operationId: logout
+      summary: Mencabut JWT yang sedang digunakan
+      description: |-
+        Akses aktual: ADMIN, ANGGOTA. Dapat diakses walaupun mustChangePassword=true (dengan token valid).
 
+        Prioritas P0; integrasi kandidat. Frontend P0: ADMIN, ANGGOTA.
+      x-prioritas: P0
+      x-status-integrasi: kandidat
+      x-role-aktual:
+      - ADMIN
+      - ANGGOTA
+      x-role-frontend-p0:
+      - ADMIN
+      - ANGGOTA
+      responses:
+        '200':
+          description: Logout berhasil.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/SuccessMessageBody'
+              example:
+                success: true
+                data:
+                  message: Logout berhasil.
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+        '500':
+          $ref: '#/components/responses/InternalServerError'
+      x-error-codes:
+        '401':
+        - AUTHENTICATION_REQUIRED
+        - INVALID_TOKEN
+        - TOKEN_REVOKED
+        '403':
+        - ACCOUNT_INACTIVE
+        '500':
+        - INTERNAL_SERVER_ERROR
   /admin/accounts:
     get:
-      tags: [Accounts]
-      summary: Mendapatkan daftar akun (ADMIN)
+      tags:
+      - Accounts
+      operationId: listAccounts
+      summary: Mendapatkan daftar akun
+      description: |-
+        BLOCKER: query meminta member.phone yang tidak ada pada schema Prisma. Schema 200 mendokumentasikan rancangan response setelah select diselaraskan (tanpa phone), bukan bukti response 200 dapat digunakan saat ini. Gunakan mock sementara. Daftar akun juga mencakup akun ADMIN; tinjau akses target sesuai PRD.
+
+        Akses aktual: ADMIN. Wajib menyelesaikan perubahan password jika diminta.
+
+        Prioritas P0; integrasi terblokir. Frontend P0: ADMIN.
+
+        Query bersifat strict: hanya parameter yang didokumentasikan. (page - 1) × limit tidak boleh melebihi 2147483647.
+      x-prioritas: P0
+      x-status-integrasi: terblokir
+      x-role-aktual:
+      - ADMIN
+      x-role-frontend-p0:
+      - ADMIN
       parameters:
-        - $ref: '#/components/parameters/Page'
-        - $ref: '#/components/parameters/Limit'
+      - $ref: '#/components/parameters/Page'
+      - $ref: '#/components/parameters/Limit'
       responses:
         '200':
-          description: Daftar akun dengan pagination
+          description: Operasi berhasil.
           content:
             application/json:
               schema:
                 allOf:
-                  - $ref: '#/components/schemas/Success'
-                  - type: object
-                    properties:
-                      data:
-                        $ref: '#/components/schemas/PaginatedAccounts'
-        '400': { $ref: '#/components/responses/ValidationError' }
-        '403': { $ref: '#/components/responses/Forbidden' }
+                - $ref: '#/components/schemas/Success'
+                - type: object
+                  required:
+                  - data
+                  properties:
+                    data:
+                      $ref: '#/components/schemas/PaginatedAccounts'
+              example:
+                success: true
+                data:
+                  items:
+                  - id: 2
+                    username: anggota.demo
+                    email: anggota@example.test
+                    role: ANGGOTA
+                    isActive: true
+                    memberId: 1
+                    member:
+                      id: 1
+                      fullName: Anggota Demo
+                      division: FOTOGRAFI
+                      createdAt: '2026-12-24T10:00:00.000Z'
+                      updatedAt: '2026-12-24T10:00:00.000Z'
+                      status: AKAN_BERTUGAS
+                      hasActiveAccount: true
+                      upcomingAssignmentsCount: 1
+                    createdAt: '2026-12-24T10:00:00.000Z'
+                    updatedAt: '2026-12-24T10:00:00.000Z'
+                  pagination:
+                    page: 1
+                    limit: 20
+                    total: 1
+                    totalPages: 1
+        '400':
+          $ref: '#/components/responses/ValidationError'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+        '500':
+          $ref: '#/components/responses/InternalServerError'
+      x-error-codes:
+        '400':
+        - VALIDATION_ERROR
+        '401':
+        - AUTHENTICATION_REQUIRED
+        - INVALID_TOKEN
+        - TOKEN_REVOKED
+        - MUST_CHANGE_PASSWORD
+        '403':
+        - ACCOUNT_INACTIVE
+        - FORBIDDEN
+        '500':
+        - INTERNAL_SERVER_ERROR
     post:
-      tags: [Accounts]
-      summary: Membuat akun ANGGOTA untuk seorang member (ADMIN)
-      description: Akun baru dibuat aktif dan wajib mengganti password pada login pertama.
+      tags:
+      - Accounts
+      operationId: createAccount
+      summary: Membuat akun anggota
+      description: |-
+        Akun dibuat sebagai ANGGOTA, aktif, dan wajib mengganti password saat login. Response tidak berisi password atau mustChangePassword.
+
+        Akses aktual: ADMIN. Wajib menyelesaikan perubahan password jika diminta.
+
+        Prioritas P0; integrasi kandidat. Frontend P0: ADMIN.
+      x-prioritas: P0
+      x-status-integrasi: kandidat
+      x-role-aktual:
+      - ADMIN
+      x-role-frontend-p0:
+      - ADMIN
       requestBody:
         required: true
         content:
           application/json:
             schema:
-              type: object
-              required: [memberId, username, email, password]
-              additionalProperties: false
-              properties:
-                memberId: { type: integer, minimum: 1 }
-                username: { type: string, minLength: 3, maxLength: 50 }
-                email: { type: string, format: email, maxLength: 191 }
-                password: { type: string, minLength: 8, maxLength: 72 }
+              $ref: '#/components/schemas/AccountCreateInput'
       responses:
         '201':
-          description: Akun berhasil dibuat
+          description: Data berhasil dibuat.
           content:
             application/json:
               schema:
                 allOf:
-                  - $ref: '#/components/schemas/Success'
-                  - type: object
-                    properties:
-                      data: { $ref: '#/components/schemas/Account' }
-        '400': { $ref: '#/components/responses/ValidationError' }
-        '403': { $ref: '#/components/responses/Forbidden' }
-        '404': { $ref: '#/components/responses/NotFound' }
-        '409': { $ref: '#/components/responses/Conflict' }
-
+                - $ref: '#/components/schemas/Success'
+                - type: object
+                  required:
+                  - data
+                  properties:
+                    data:
+                      $ref: '#/components/schemas/Account'
+              example:
+                success: true
+                data:
+                  id: 2
+                  username: anggota.demo
+                  email: anggota@example.test
+                  role: ANGGOTA
+                  isActive: true
+                  memberId: 1
+                  member:
+                    id: 1
+                    fullName: Anggota Demo
+                    division: FOTOGRAFI
+                  createdAt: '2026-12-24T10:00:00.000Z'
+                  updatedAt: '2026-12-24T10:00:00.000Z'
+        '400':
+          $ref: '#/components/responses/ValidationError'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+        '404':
+          $ref: '#/components/responses/NotFound'
+        '409':
+          $ref: '#/components/responses/Conflict'
+        '500':
+          $ref: '#/components/responses/InternalServerError'
+      x-error-codes:
+        '400':
+        - VALIDATION_ERROR
+        - INVALID_JSON
+        '401':
+        - AUTHENTICATION_REQUIRED
+        - INVALID_TOKEN
+        - TOKEN_REVOKED
+        - MUST_CHANGE_PASSWORD
+        '403':
+        - ACCOUNT_INACTIVE
+        - FORBIDDEN
+        '404':
+        - MEMBER_NOT_FOUND
+        '409':
+        - MEMBER_ALREADY_HAS_ACCOUNT
+        - USERNAME_OR_EMAIL_TAKEN
+        '500':
+        - INTERNAL_SERVER_ERROR
   /admin/accounts/{id}:
-    parameters:
-      - $ref: '#/components/parameters/Id'
     patch:
-      tags: [Accounts]
-      summary: Mengaktifkan/menonaktifkan akun atau mereset password (ADMIN)
-      description: Minimal satu dari isActive atau newPassword harus dikirim.
+      tags:
+      - Accounts
+      operationId: updateAccount
+      summary: Mengubah status akun atau mereset password
+      description: |-
+        Minimal satu field. Reset password memicu wajib ganti password. Backend belum membatasi akun target hanya ANGGOTA; UI P0 hanya mengelola akun anggota. Jangan mengubah akun admin melalui alur P0.
+
+        Akses aktual: ADMIN. Wajib menyelesaikan perubahan password jika diminta.
+
+        Prioritas P0; integrasi perlu-review-akses. Frontend P0: ADMIN.
+      x-prioritas: P0
+      x-status-integrasi: perlu-review-akses
+      x-role-aktual:
+      - ADMIN
+      x-role-frontend-p0:
+      - ADMIN
+      parameters:
+      - $ref: '#/components/parameters/Id'
       requestBody:
         required: true
         content:
           application/json:
             schema:
-              type: object
-              minProperties: 1
-              additionalProperties: false
-              properties:
-                isActive: { type: boolean }
-                newPassword: { type: string, minLength: 8, maxLength: 72 }
+              $ref: '#/components/schemas/AccountUpdateInput'
       responses:
         '200':
-          description: Akun berhasil diperbarui
+          description: Operasi berhasil.
           content:
             application/json:
               schema:
                 allOf:
-                  - $ref: '#/components/schemas/Success'
-                  - type: object
-                    properties:
-                      data: { $ref: '#/components/schemas/Account' }
-        '400': { $ref: '#/components/responses/ValidationError' }
-        '403': { $ref: '#/components/responses/Forbidden' }
-        '404': { $ref: '#/components/responses/NotFound' }
-
+                - $ref: '#/components/schemas/Success'
+                - type: object
+                  required:
+                  - data
+                  properties:
+                    data:
+                      $ref: '#/components/schemas/Account'
+              example:
+                success: true
+                data:
+                  id: 2
+                  username: anggota.demo
+                  email: anggota@example.test
+                  role: ANGGOTA
+                  isActive: true
+                  memberId: 1
+                  member:
+                    id: 1
+                    fullName: Anggota Demo
+                    division: FOTOGRAFI
+                  createdAt: '2026-12-24T10:00:00.000Z'
+                  updatedAt: '2026-12-24T10:00:00.000Z'
+        '400':
+          $ref: '#/components/responses/ValidationError'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+        '404':
+          $ref: '#/components/responses/NotFound'
+        '500':
+          $ref: '#/components/responses/InternalServerError'
+      x-error-codes:
+        '400':
+        - VALIDATION_ERROR
+        - INVALID_JSON
+        '401':
+        - AUTHENTICATION_REQUIRED
+        - INVALID_TOKEN
+        - TOKEN_REVOKED
+        - MUST_CHANGE_PASSWORD
+        '403':
+        - ACCOUNT_INACTIVE
+        - FORBIDDEN
+        '404':
+        - ACCOUNT_NOT_FOUND
+        '500':
+        - INTERNAL_SERVER_ERROR
   /members:
     get:
-      tags: [Members]
+      tags:
+      - Members
+      operationId: listMembers
       summary: Mendapatkan daftar anggota
+      description: |-
+        Route baca belum dibatasi ADMIN pada baseline. Frontend P0 hanya menggunakan endpoint ini untuk ADMIN; pembatasan UI bukan solusi keamanan.
+
+        Akses aktual: ADMIN, ANGGOTA. Wajib menyelesaikan perubahan password jika diminta.
+
+        Prioritas P0; integrasi perlu-review-akses. Frontend P0: ADMIN.
+
+        Query bersifat strict: hanya parameter yang didokumentasikan. (page - 1) × limit tidak boleh melebihi 2147483647.
+      x-prioritas: P0
+      x-status-integrasi: perlu-review-akses
+      x-role-aktual:
+      - ADMIN
+      - ANGGOTA
+      x-role-frontend-p0:
+      - ADMIN
       parameters:
-        - $ref: '#/components/parameters/Page'
-        - $ref: '#/components/parameters/Limit'
+      - $ref: '#/components/parameters/Page'
+      - $ref: '#/components/parameters/Limit'
       responses:
         '200':
-          description: Daftar anggota dengan pagination
+          description: Operasi berhasil.
           content:
             application/json:
               schema:
                 allOf:
-                  - $ref: '#/components/schemas/Success'
-                  - type: object
-                    properties:
-                      data: { $ref: '#/components/schemas/PaginatedMembers' }
-        '400': { $ref: '#/components/responses/ValidationError' }
+                - $ref: '#/components/schemas/Success'
+                - type: object
+                  required:
+                  - data
+                  properties:
+                    data:
+                      $ref: '#/components/schemas/PaginatedMembers'
+              example:
+                success: true
+                data:
+                  items:
+                  - id: 1
+                    fullName: Anggota Demo
+                    division: FOTOGRAFI
+                    createdAt: '2026-12-24T10:00:00.000Z'
+                    updatedAt: '2026-12-24T10:00:00.000Z'
+                    status: AKAN_BERTUGAS
+                  pagination:
+                    page: 1
+                    limit: 20
+                    total: 1
+                    totalPages: 1
+        '400':
+          $ref: '#/components/responses/ValidationError'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+        '500':
+          $ref: '#/components/responses/InternalServerError'
+      x-error-codes:
+        '400':
+        - VALIDATION_ERROR
+        '401':
+        - AUTHENTICATION_REQUIRED
+        - INVALID_TOKEN
+        - TOKEN_REVOKED
+        - MUST_CHANGE_PASSWORD
+        '403':
+        - ACCOUNT_INACTIVE
+        '500':
+        - INTERNAL_SERVER_ERROR
     post:
-      tags: [Members]
-      summary: Membuat anggota (ADMIN)
-      requestBody:
-        required: true
-        content:
-          application/json:
-            schema: { $ref: '#/components/schemas/MemberInput' }
-      responses:
-        '201':
-          description: Anggota berhasil dibuat
-          content:
-            application/json:
-              schema:
-                allOf:
-                  - $ref: '#/components/schemas/Success'
-                  - type: object
-                    properties:
-                      data: { $ref: '#/components/schemas/Member' }
-        '400': { $ref: '#/components/responses/ValidationError' }
-        '403': { $ref: '#/components/responses/Forbidden' }
+      tags:
+      - Members
+      operationId: createMember
+      summary: Menambahkan anggota
+      description: |-
+        Akses aktual: ADMIN. Wajib menyelesaikan perubahan password jika diminta.
 
-  /members/{id}:
-    parameters:
-      - $ref: '#/components/parameters/Id'
-    get:
-      tags: [Members]
-      summary: Mendapatkan detail anggota
-      responses:
-        '200':
-          description: Detail anggota
-          content:
-            application/json:
-              schema:
-                allOf:
-                  - $ref: '#/components/schemas/Success'
-                  - type: object
-                    properties:
-                      data: { $ref: '#/components/schemas/Member' }
-        '404': { $ref: '#/components/responses/NotFound' }
-    put:
-      tags: [Members]
-      summary: Memperbarui anggota (ADMIN)
-      requestBody:
-        required: true
-        content:
-          application/json:
-            schema: { $ref: '#/components/schemas/MemberInput' }
-      responses:
-        '200':
-          description: Anggota berhasil diperbarui
-          content:
-            application/json:
-              schema:
-                allOf:
-                  - $ref: '#/components/schemas/Success'
-                  - type: object
-                    properties:
-                      data: { $ref: '#/components/schemas/Member' }
-        '400': { $ref: '#/components/responses/ValidationError' }
-        '403': { $ref: '#/components/responses/Forbidden' }
-        '404': { $ref: '#/components/responses/NotFound' }
-    delete:
-      tags: [Members]
-      summary: Menghapus anggota (ADMIN)
-      responses:
-        '200': { $ref: '#/components/responses/SuccessMessage' }
-        '403': { $ref: '#/components/responses/Forbidden' }
-        '404': { $ref: '#/components/responses/NotFound' }
-        '409': { $ref: '#/components/responses/Conflict' }
-
-  /services:
-    get:
-      tags: [Services]
-      summary: Mendapatkan daftar layanan/divisi
-      responses:
-        '200':
-          description: Daftar layanan
-          content:
-            application/json:
-              schema:
-                allOf:
-                  - $ref: '#/components/schemas/Success'
-                  - type: object
-                    properties:
-                      data:
-                        type: object
-                        properties:
-                          items:
-                            type: array
-                            items: { $ref: '#/components/schemas/Service' }
-
-  /events:
-    get:
-      tags: [Events]
-      summary: Mendapatkan daftar acara
-      parameters:
-        - $ref: '#/components/parameters/Page'
-        - $ref: '#/components/parameters/Limit'
-      responses:
-        '200':
-          description: Daftar acara dengan pagination
-          content:
-            application/json:
-              schema:
-                allOf:
-                  - $ref: '#/components/schemas/Success'
-                  - type: object
-                    properties:
-                      data: { $ref: '#/components/schemas/PaginatedEvents' }
-        '400': { $ref: '#/components/responses/ValidationError' }
-    post:
-      tags: [Events]
-      summary: Membuat acara (ADMIN)
-      requestBody:
-        required: true
-        content:
-          application/json:
-            schema: { $ref: '#/components/schemas/EventInput' }
-      responses:
-        '201':
-          description: Acara berhasil dibuat
-          content:
-            application/json:
-              schema:
-                allOf:
-                  - $ref: '#/components/schemas/Success'
-                  - type: object
-                    properties:
-                      data: { $ref: '#/components/schemas/Event' }
-        '400': { $ref: '#/components/responses/ValidationError' }
-        '403': { $ref: '#/components/responses/Forbidden' }
-
-  /events/{id}:
-    parameters:
-      - $ref: '#/components/parameters/Id'
-    get:
-      tags: [Events]
-      summary: Mendapatkan detail acara
-      responses:
-        '200':
-          description: Detail acara
-          content:
-            application/json:
-              schema:
-                allOf:
-                  - $ref: '#/components/schemas/Success'
-                  - type: object
-                    properties:
-                      data: { $ref: '#/components/schemas/Event' }
-        '404': { $ref: '#/components/responses/NotFound' }
-    put:
-      tags: [Events]
-      summary: Memperbarui acara (ADMIN)
-      requestBody:
-        required: true
-        content:
-          application/json:
-            schema: { $ref: '#/components/schemas/EventInput' }
-      responses:
-        '200':
-          description: Acara berhasil diperbarui
-          content:
-            application/json:
-              schema:
-                allOf:
-                  - $ref: '#/components/schemas/Success'
-                  - type: object
-                    properties:
-                      data: { $ref: '#/components/schemas/Event' }
-        '400': { $ref: '#/components/responses/ValidationError' }
-        '403': { $ref: '#/components/responses/Forbidden' }
-        '404': { $ref: '#/components/responses/NotFound' }
-        '409': { $ref: '#/components/responses/Conflict' }
-    delete:
-      tags: [Events]
-      summary: Menghapus acara (ADMIN)
-      responses:
-        '200': { $ref: '#/components/responses/SuccessMessage' }
-        '403': { $ref: '#/components/responses/Forbidden' }
-        '404': { $ref: '#/components/responses/NotFound' }
-        '409': { $ref: '#/components/responses/Conflict' }
-
-  /event-tasks:
-    get:
-      tags: [Event Tasks]
-      summary: Mendapatkan daftar tugas berdasarkan acara
-      parameters:
-        - name: eventId
-          in: query
-          required: true
-          schema: { type: integer, minimum: 1 }
-        - $ref: '#/components/parameters/Page'
-        - $ref: '#/components/parameters/Limit'
-      responses:
-        '200':
-          description: Daftar tugas dengan pagination
-          content:
-            application/json:
-              schema:
-                allOf:
-                  - $ref: '#/components/schemas/Success'
-                  - type: object
-                    properties:
-                      data: { $ref: '#/components/schemas/PaginatedEventTasks' }
-        '400': { $ref: '#/components/responses/ValidationError' }
-    post:
-      tags: [Event Tasks]
-      summary: Membuat tugas acara (ADMIN)
-      requestBody:
-        required: true
-        content:
-          application/json:
-            schema: { $ref: '#/components/schemas/EventTaskInput' }
-      responses:
-        '201':
-          description: Tugas berhasil dibuat
-          content:
-            application/json:
-              schema:
-                allOf:
-                  - $ref: '#/components/schemas/Success'
-                  - type: object
-                    properties:
-                      data: { $ref: '#/components/schemas/EventTask' }
-        '400': { $ref: '#/components/responses/ValidationError' }
-        '403': { $ref: '#/components/responses/Forbidden' }
-        '404': { $ref: '#/components/responses/NotFound' }
-
-  /event-tasks/{id}:
-    parameters:
-      - $ref: '#/components/parameters/Id'
-    get:
-      tags: [Event Tasks]
-      summary: Mendapatkan detail tugas acara
-      responses:
-        '200':
-          description: Detail tugas acara
-          content:
-            application/json:
-              schema:
-                allOf:
-                  - $ref: '#/components/schemas/Success'
-                  - type: object
-                    properties:
-                      data: { $ref: '#/components/schemas/EventTask' }
-        '404': { $ref: '#/components/responses/NotFound' }
-    put:
-      tags: [Event Tasks]
-      summary: Memperbarui tugas acara (ADMIN)
-      requestBody:
-        required: true
-        content:
-          application/json:
-            schema: { $ref: '#/components/schemas/EventTaskUpdate' }
-      responses:
-        '200':
-          description: Tugas berhasil diperbarui
-          content:
-            application/json:
-              schema:
-                allOf:
-                  - $ref: '#/components/schemas/Success'
-                  - type: object
-                    properties:
-                      data: { $ref: '#/components/schemas/EventTask' }
-        '400': { $ref: '#/components/responses/ValidationError' }
-        '403': { $ref: '#/components/responses/Forbidden' }
-        '404': { $ref: '#/components/responses/NotFound' }
-    delete:
-      tags: [Event Tasks]
-      summary: Menghapus tugas acara (ADMIN)
-      responses:
-        '200': { $ref: '#/components/responses/SuccessMessage' }
-        '403': { $ref: '#/components/responses/Forbidden' }
-        '404': { $ref: '#/components/responses/NotFound' }
-        '409': { $ref: '#/components/responses/Conflict' }
-
-  /assignments:
-    get:
-      tags: [Assignments]
-      summary: Mendapatkan daftar penugasan
-      parameters:
-        - $ref: '#/components/parameters/Page'
-        - $ref: '#/components/parameters/Limit'
-      responses:
-        '200':
-          description: Daftar penugasan dengan pagination
-          content:
-            application/json:
-              schema:
-                allOf:
-                  - $ref: '#/components/schemas/Success'
-                  - type: object
-                    properties:
-                      data: { $ref: '#/components/schemas/PaginatedAssignments' }
-        '400': { $ref: '#/components/responses/ValidationError' }
-    post:
-      tags: [Assignments]
-      summary: Membuat penugasan anggota ke acara (ADMIN)
-      requestBody:
-        required: true
-        content:
-          application/json:
-            schema: { $ref: '#/components/schemas/AssignmentInput' }
-      responses:
-        '201':
-          description: Penugasan berhasil dibuat
-          content:
-            application/json:
-              schema:
-                allOf:
-                  - $ref: '#/components/schemas/Success'
-                  - type: object
-                    properties:
-                      data: { $ref: '#/components/schemas/Assignment' }
-        '400': { $ref: '#/components/responses/ValidationError' }
-        '403': { $ref: '#/components/responses/Forbidden' }
-        '404': { $ref: '#/components/responses/NotFound' }
-        '409': { $ref: '#/components/responses/Conflict' }
-
-  /assignments/{id}:
-    parameters:
-      - $ref: '#/components/parameters/Id'
-    get:
-      tags: [Assignments]
-      summary: Mendapatkan detail penugasan
-      responses:
-        '200':
-          description: Detail penugasan
-          content:
-            application/json:
-              schema:
-                allOf:
-                  - $ref: '#/components/schemas/Success'
-                  - type: object
-                    properties:
-                      data: { $ref: '#/components/schemas/Assignment' }
-        '404': { $ref: '#/components/responses/NotFound' }
-    put:
-      tags: [Assignments]
-      summary: Memperbarui penugasan (ADMIN)
-      requestBody:
-        required: true
-        content:
-          application/json:
-            schema: { $ref: '#/components/schemas/AssignmentInput' }
-      responses:
-        '200':
-          description: Penugasan berhasil diperbarui
-          content:
-            application/json:
-              schema:
-                allOf:
-                  - $ref: '#/components/schemas/Success'
-                  - type: object
-                    properties:
-                      data: { $ref: '#/components/schemas/Assignment' }
-        '400': { $ref: '#/components/responses/ValidationError' }
-        '403': { $ref: '#/components/responses/Forbidden' }
-        '404': { $ref: '#/components/responses/NotFound' }
-        '409': { $ref: '#/components/responses/Conflict' }
-    delete:
-      tags: [Assignments]
-      summary: Membatalkan/menghapus penugasan (ADMIN)
-      responses:
-        '200': { $ref: '#/components/responses/SuccessMessage' }
-        '403': { $ref: '#/components/responses/Forbidden' }
-        '404': { $ref: '#/components/responses/NotFound' }
-        '409': { $ref: '#/components/responses/Conflict' }
-
-  /equipment:
-    get:
-      tags: [Equipment]
-      summary: Mendapatkan daftar peralatan
-      parameters:
-        - $ref: '#/components/parameters/Page'
-        - $ref: '#/components/parameters/Limit'
-      responses:
-        '200':
-          description: Daftar peralatan dengan pagination
-          content:
-            application/json:
-              schema:
-                allOf:
-                  - $ref: '#/components/schemas/Success'
-                  - type: object
-                    properties:
-                      data: { $ref: '#/components/schemas/PaginatedEquipment' }
-        '400': { $ref: '#/components/responses/ValidationError' }
-    post:
-      tags: [Equipment]
-      summary: Menambahkan peralatan (ADMIN)
-      requestBody:
-        required: true
-        content:
-          application/json:
-            schema: { $ref: '#/components/schemas/EquipmentInput' }
-      responses:
-        '201':
-          description: Peralatan berhasil ditambahkan
-          content:
-            application/json:
-              schema:
-                allOf:
-                  - $ref: '#/components/schemas/Success'
-                  - type: object
-                    properties:
-                      data: { $ref: '#/components/schemas/Equipment' }
-        '400': { $ref: '#/components/responses/ValidationError' }
-        '403': { $ref: '#/components/responses/Forbidden' }
-        '409': { $ref: '#/components/responses/Conflict' }
-
-  /equipment/{id}:
-    parameters:
-      - $ref: '#/components/parameters/Id'
-    get:
-      tags: [Equipment]
-      summary: Mendapatkan detail peralatan
-      responses:
-        '200':
-          description: Detail peralatan
-          content:
-            application/json:
-              schema:
-                allOf:
-                  - $ref: '#/components/schemas/Success'
-                  - type: object
-                    properties:
-                      data: { $ref: '#/components/schemas/Equipment' }
-        '404': { $ref: '#/components/responses/NotFound' }
-    put:
-      tags: [Equipment]
-      summary: Memperbarui peralatan (ADMIN)
-      requestBody:
-        required: true
-        content:
-          application/json:
-            schema: { $ref: '#/components/schemas/EquipmentInput' }
-      responses:
-        '200':
-          description: Peralatan berhasil diperbarui
-          content:
-            application/json:
-              schema:
-                allOf:
-                  - $ref: '#/components/schemas/Success'
-                  - type: object
-                    properties:
-                      data: { $ref: '#/components/schemas/Equipment' }
-        '400': { $ref: '#/components/responses/ValidationError' }
-        '403': { $ref: '#/components/responses/Forbidden' }
-        '404': { $ref: '#/components/responses/NotFound' }
-        '409': { $ref: '#/components/responses/Conflict' }
-    delete:
-      tags: [Equipment]
-      summary: Menghapus peralatan (ADMIN)
-      responses:
-        '200': { $ref: '#/components/responses/SuccessMessage' }
-        '403': { $ref: '#/components/responses/Forbidden' }
-        '404': { $ref: '#/components/responses/NotFound' }
-        '409': { $ref: '#/components/responses/Conflict' }
-
-  /events/{eventId}/equipment:
-    parameters:
-      - name: eventId
-        in: path
-        required: true
-        schema: { type: integer, minimum: 1 }
-    get:
-      tags: [Event Equipment]
-      summary: Mendapatkan alokasi peralatan pada suatu acara
-      responses:
-        '200':
-          description: Daftar alokasi peralatan
-          content:
-            application/json:
-              schema:
-                allOf:
-                  - $ref: '#/components/schemas/Success'
-                  - type: object
-                    properties:
-                      data:
-                        type: object
-                        properties:
-                          items:
-                            type: array
-                            items: { $ref: '#/components/schemas/EventEquipment' }
-        '404': { $ref: '#/components/responses/NotFound' }
-    post:
-      tags: [Event Equipment]
-      summary: Mengalokasikan peralatan untuk acara (ADMIN)
+        Prioritas P0; integrasi kandidat. Frontend P0: ADMIN.
+      x-prioritas: P0
+      x-status-integrasi: kandidat
+      x-role-aktual:
+      - ADMIN
+      x-role-frontend-p0:
+      - ADMIN
       requestBody:
         required: true
         content:
           application/json:
             schema:
-              type: object
-              required: [equipmentId, quantity]
-              additionalProperties: false
-              properties:
-                equipmentId: { type: integer, minimum: 1 }
-                quantity: { type: integer, minimum: 1 }
+              $ref: '#/components/schemas/MemberInput'
       responses:
-        '200':
-          description: Alokasi berhasil dibuat atau diperbarui
+        '201':
+          description: Data berhasil dibuat.
           content:
             application/json:
               schema:
                 allOf:
-                  - $ref: '#/components/schemas/Success'
-                  - type: object
-                    properties:
-                      data: { $ref: '#/components/schemas/EventEquipment' }
-        '400': { $ref: '#/components/responses/ValidationError' }
-        '403': { $ref: '#/components/responses/Forbidden' }
-        '404': { $ref: '#/components/responses/NotFound' }
-        '409': { $ref: '#/components/responses/Conflict' }
+                - $ref: '#/components/schemas/Success'
+                - type: object
+                  required:
+                  - data
+                  properties:
+                    data:
+                      $ref: '#/components/schemas/Member'
+              example:
+                success: true
+                data:
+                  id: 1
+                  fullName: Anggota Demo
+                  division: FOTOGRAFI
+                  createdAt: '2026-12-24T10:00:00.000Z'
+                  updatedAt: '2026-12-24T10:00:00.000Z'
+                  status: AKAN_BERTUGAS
+        '400':
+          $ref: '#/components/responses/ValidationError'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+        '500':
+          $ref: '#/components/responses/InternalServerError'
+      x-error-codes:
+        '400':
+        - VALIDATION_ERROR
+        - INVALID_JSON
+        '401':
+        - AUTHENTICATION_REQUIRED
+        - INVALID_TOKEN
+        - TOKEN_REVOKED
+        - MUST_CHANGE_PASSWORD
+        '403':
+        - ACCOUNT_INACTIVE
+        - FORBIDDEN
+        '500':
+        - INTERNAL_SERVER_ERROR
+  /members/{id}:
+    get:
+      tags:
+      - Members
+      operationId: getMember
+      summary: Mendapatkan detail anggota
+      description: |-
+        Route baca belum dibatasi ADMIN pada baseline. Frontend P0 hanya menggunakan endpoint ini untuk ADMIN; pembatasan UI bukan solusi keamanan.
 
-  /events/{eventId}/equipment/{equipmentId}:
-    parameters:
-      - name: eventId
-        in: path
-        required: true
-        schema: { type: integer, minimum: 1 }
-      - name: equipmentId
-        in: path
-        required: true
-        schema: { type: integer, minimum: 1 }
-    delete:
-      tags: [Event Equipment]
-      summary: Menghapus alokasi peralatan dari acara (ADMIN)
+        Akses aktual: ADMIN, ANGGOTA. Wajib menyelesaikan perubahan password jika diminta.
+
+        Prioritas P0; integrasi perlu-review-akses. Frontend P0: ADMIN.
+      x-prioritas: P0
+      x-status-integrasi: perlu-review-akses
+      x-role-aktual:
+      - ADMIN
+      - ANGGOTA
+      x-role-frontend-p0:
+      - ADMIN
+      parameters:
+      - $ref: '#/components/parameters/Id'
       responses:
-        '200': { $ref: '#/components/responses/SuccessMessage' }
-        '403': { $ref: '#/components/responses/Forbidden' }
-        '404': { $ref: '#/components/responses/NotFound' }
-        '409': { $ref: '#/components/responses/Conflict' }
+        '200':
+          description: Operasi berhasil.
+          content:
+            application/json:
+              schema:
+                allOf:
+                - $ref: '#/components/schemas/Success'
+                - type: object
+                  required:
+                  - data
+                  properties:
+                    data:
+                      $ref: '#/components/schemas/Member'
+              example:
+                success: true
+                data:
+                  id: 1
+                  fullName: Anggota Demo
+                  division: FOTOGRAFI
+                  createdAt: '2026-12-24T10:00:00.000Z'
+                  updatedAt: '2026-12-24T10:00:00.000Z'
+                  status: AKAN_BERTUGAS
+        '400':
+          $ref: '#/components/responses/ValidationError'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+        '404':
+          $ref: '#/components/responses/NotFound'
+        '500':
+          $ref: '#/components/responses/InternalServerError'
+      x-error-codes:
+        '400':
+        - VALIDATION_ERROR
+        '401':
+        - AUTHENTICATION_REQUIRED
+        - INVALID_TOKEN
+        - TOKEN_REVOKED
+        - MUST_CHANGE_PASSWORD
+        '403':
+        - ACCOUNT_INACTIVE
+        '404':
+        - MEMBER_NOT_FOUND
+        '500':
+        - INTERNAL_SERVER_ERROR
+    put:
+      tags:
+      - Members
+      operationId: updateMember
+      summary: Memperbarui anggota
+      description: |-
+        Akses aktual: ADMIN. Wajib menyelesaikan perubahan password jika diminta.
 
+        Prioritas P0; integrasi kandidat. Frontend P0: ADMIN.
+      x-prioritas: P0
+      x-status-integrasi: kandidat
+      x-role-aktual:
+      - ADMIN
+      x-role-frontend-p0:
+      - ADMIN
+      parameters:
+      - $ref: '#/components/parameters/Id'
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/MemberInput'
+      responses:
+        '200':
+          description: Operasi berhasil.
+          content:
+            application/json:
+              schema:
+                allOf:
+                - $ref: '#/components/schemas/Success'
+                - type: object
+                  required:
+                  - data
+                  properties:
+                    data:
+                      $ref: '#/components/schemas/Member'
+              example:
+                success: true
+                data:
+                  id: 1
+                  fullName: Anggota Demo
+                  division: FOTOGRAFI
+                  createdAt: '2026-12-24T10:00:00.000Z'
+                  updatedAt: '2026-12-24T10:00:00.000Z'
+                  status: AKAN_BERTUGAS
+        '400':
+          $ref: '#/components/responses/ValidationError'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+        '404':
+          $ref: '#/components/responses/NotFound'
+        '500':
+          $ref: '#/components/responses/InternalServerError'
+      x-error-codes:
+        '400':
+        - VALIDATION_ERROR
+        - INVALID_JSON
+        '401':
+        - AUTHENTICATION_REQUIRED
+        - INVALID_TOKEN
+        - TOKEN_REVOKED
+        - MUST_CHANGE_PASSWORD
+        '403':
+        - ACCOUNT_INACTIVE
+        - FORBIDDEN
+        '404':
+        - MEMBER_NOT_FOUND
+        '500':
+        - INTERNAL_SERVER_ERROR
+    delete:
+      tags:
+      - Members
+      operationId: deleteMember
+      summary: Menghapus anggota
+      description: |-
+        Jika masih terhubung dengan akun, foreign key dapat menolak penghapusan; pemetaan error untuk kasus tersebut belum terverifikasi.
+
+        Akses aktual: ADMIN. Wajib menyelesaikan perubahan password jika diminta.
+
+        Prioritas P0; integrasi kandidat. Frontend P0: ADMIN.
+      x-prioritas: P0
+      x-status-integrasi: kandidat
+      x-role-aktual:
+      - ADMIN
+      x-role-frontend-p0:
+      - ADMIN
+      parameters:
+      - $ref: '#/components/parameters/Id'
+      responses:
+        '200':
+          description: Anggota berhasil dihapus.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/SuccessMessageBody'
+              example:
+                success: true
+                data:
+                  message: Anggota berhasil dihapus.
+        '400':
+          $ref: '#/components/responses/ValidationError'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+        '404':
+          $ref: '#/components/responses/NotFound'
+        '409':
+          $ref: '#/components/responses/Conflict'
+        '500':
+          $ref: '#/components/responses/InternalServerError'
+      x-error-codes:
+        '400':
+        - VALIDATION_ERROR
+        '401':
+        - AUTHENTICATION_REQUIRED
+        - INVALID_TOKEN
+        - TOKEN_REVOKED
+        - MUST_CHANGE_PASSWORD
+        '403':
+        - ACCOUNT_INACTIVE
+        - FORBIDDEN
+        '404':
+        - MEMBER_NOT_FOUND
+        '409':
+        - MEMBER_HAS_ASSIGNMENTS
+        - MEMBER_CONCURRENT_MODIFICATION
+        '500':
+        - INTERNAL_SERVER_ERROR
+  /services:
+    get:
+      tags:
+      - Services
+      operationId: listServices
+      summary: Mendapatkan katalog layanan
+      description: |-
+        Baca saja. Katalog hanya dibutuhkan ADMIN pada P0; akses ANGGOTA tidak diperlukan oleh UI. Tidak ada endpoint POST/PUT/DELETE services.
+
+        Akses aktual: ADMIN, ANGGOTA. Wajib menyelesaikan perubahan password jika diminta.
+
+        Prioritas P0; integrasi kandidat. Frontend P0: ADMIN.
+      x-prioritas: P0
+      x-status-integrasi: kandidat
+      x-role-aktual:
+      - ADMIN
+      - ANGGOTA
+      x-role-frontend-p0:
+      - ADMIN
+      responses:
+        '200':
+          description: Operasi berhasil.
+          content:
+            application/json:
+              schema:
+                allOf:
+                - $ref: '#/components/schemas/Success'
+                - type: object
+                  required:
+                  - data
+                  properties:
+                    data:
+                      $ref: '#/components/schemas/ServiceList'
+              example:
+                success: true
+                data:
+                  items:
+                  - id: 1
+                    name: FOTOGRAFI
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+        '500':
+          $ref: '#/components/responses/InternalServerError'
+      x-error-codes:
+        '401':
+        - AUTHENTICATION_REQUIRED
+        - INVALID_TOKEN
+        - TOKEN_REVOKED
+        - MUST_CHANGE_PASSWORD
+        '403':
+        - ACCOUNT_INACTIVE
+        '500':
+        - INTERNAL_SERVER_ERROR
+  /events:
+    get:
+      tags:
+      - Events
+      operationId: listEvents
+      summary: Mendapatkan daftar kegiatan
+      description: |-
+        Route baca belum dibatasi ADMIN pada baseline. Frontend P0 hanya menggunakan endpoint ini untuk ADMIN; pembatasan UI bukan solusi keamanan.
+
+        Akses aktual: ADMIN, ANGGOTA. Wajib menyelesaikan perubahan password jika diminta.
+
+        Prioritas P0; integrasi perlu-review-akses. Frontend P0: ADMIN.
+
+        Query bersifat strict: hanya parameter yang didokumentasikan. (page - 1) × limit tidak boleh melebihi 2147483647.
+      x-prioritas: P0
+      x-status-integrasi: perlu-review-akses
+      x-role-aktual:
+      - ADMIN
+      - ANGGOTA
+      x-role-frontend-p0:
+      - ADMIN
+      parameters:
+      - $ref: '#/components/parameters/Page'
+      - $ref: '#/components/parameters/Limit'
+      responses:
+        '200':
+          description: Operasi berhasil.
+          content:
+            application/json:
+              schema:
+                allOf:
+                - $ref: '#/components/schemas/Success'
+                - type: object
+                  required:
+                  - data
+                  properties:
+                    data:
+                      $ref: '#/components/schemas/PaginatedEvents'
+              example:
+                success: true
+                data:
+                  items:
+                  - id: 2
+                    name: Dokumentasi Seminar
+                    startTime: '2026-12-25T01:00:00.000Z'
+                    endTime: '2026-12-25T03:00:00.000Z'
+                    description: null
+                    services:
+                    - id: 1
+                      name: FOTOGRAFI
+                    createdAt: '2026-12-24T10:00:00.000Z'
+                    updatedAt: '2026-12-24T10:00:00.000Z'
+                  pagination:
+                    page: 1
+                    limit: 20
+                    total: 1
+                    totalPages: 1
+        '400':
+          $ref: '#/components/responses/ValidationError'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+        '500':
+          $ref: '#/components/responses/InternalServerError'
+      x-error-codes:
+        '400':
+        - VALIDATION_ERROR
+        '401':
+        - AUTHENTICATION_REQUIRED
+        - INVALID_TOKEN
+        - TOKEN_REVOKED
+        - MUST_CHANGE_PASSWORD
+        '403':
+        - ACCOUNT_INACTIVE
+        '500':
+        - INTERNAL_SERVER_ERROR
+    post:
+      tags:
+      - Events
+      operationId: createEvent
+      summary: Membuat kegiatan
+      description: |-
+        Akses aktual: ADMIN. Wajib menyelesaikan perubahan password jika diminta.
+
+        Prioritas P0; integrasi kandidat. Frontend P0: ADMIN.
+      x-prioritas: P0
+      x-status-integrasi: kandidat
+      x-role-aktual:
+      - ADMIN
+      x-role-frontend-p0:
+      - ADMIN
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/EventInput'
+      responses:
+        '201':
+          description: Data berhasil dibuat.
+          content:
+            application/json:
+              schema:
+                allOf:
+                - $ref: '#/components/schemas/Success'
+                - type: object
+                  required:
+                  - data
+                  properties:
+                    data:
+                      $ref: '#/components/schemas/Event'
+              example:
+                success: true
+                data:
+                  id: 2
+                  name: Dokumentasi Seminar
+                  startTime: '2026-12-25T01:00:00.000Z'
+                  endTime: '2026-12-25T03:00:00.000Z'
+                  description: null
+                  services:
+                  - id: 1
+                    name: FOTOGRAFI
+                  createdAt: '2026-12-24T10:00:00.000Z'
+                  updatedAt: '2026-12-24T10:00:00.000Z'
+        '400':
+          $ref: '#/components/responses/ValidationError'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+        '404':
+          $ref: '#/components/responses/NotFound'
+        '500':
+          $ref: '#/components/responses/InternalServerError'
+      x-error-codes:
+        '400':
+        - VALIDATION_ERROR
+        - INVALID_JSON
+        '401':
+        - AUTHENTICATION_REQUIRED
+        - INVALID_TOKEN
+        - TOKEN_REVOKED
+        - MUST_CHANGE_PASSWORD
+        '403':
+        - ACCOUNT_INACTIVE
+        - FORBIDDEN
+        '404':
+        - SERVICE_NOT_FOUND
+        '500':
+        - INTERNAL_SERVER_ERROR
+  /events/{id}:
+    get:
+      tags:
+      - Events
+      operationId: getEvent
+      summary: Mendapatkan detail kegiatan
+      description: |-
+        Route baca belum dibatasi ADMIN pada baseline. Frontend P0 hanya menggunakan endpoint ini untuk ADMIN; pembatasan UI bukan solusi keamanan.
+
+        Akses aktual: ADMIN, ANGGOTA. Wajib menyelesaikan perubahan password jika diminta.
+
+        Prioritas P0; integrasi perlu-review-akses. Frontend P0: ADMIN.
+      x-prioritas: P0
+      x-status-integrasi: perlu-review-akses
+      x-role-aktual:
+      - ADMIN
+      - ANGGOTA
+      x-role-frontend-p0:
+      - ADMIN
+      parameters:
+      - $ref: '#/components/parameters/Id'
+      responses:
+        '200':
+          description: Operasi berhasil.
+          content:
+            application/json:
+              schema:
+                allOf:
+                - $ref: '#/components/schemas/Success'
+                - type: object
+                  required:
+                  - data
+                  properties:
+                    data:
+                      $ref: '#/components/schemas/Event'
+              example:
+                success: true
+                data:
+                  id: 2
+                  name: Dokumentasi Seminar
+                  startTime: '2026-12-25T01:00:00.000Z'
+                  endTime: '2026-12-25T03:00:00.000Z'
+                  description: null
+                  services:
+                  - id: 1
+                    name: FOTOGRAFI
+                  createdAt: '2026-12-24T10:00:00.000Z'
+                  updatedAt: '2026-12-24T10:00:00.000Z'
+        '400':
+          $ref: '#/components/responses/ValidationError'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+        '404':
+          $ref: '#/components/responses/NotFound'
+        '500':
+          $ref: '#/components/responses/InternalServerError'
+      x-error-codes:
+        '400':
+        - VALIDATION_ERROR
+        '401':
+        - AUTHENTICATION_REQUIRED
+        - INVALID_TOKEN
+        - TOKEN_REVOKED
+        - MUST_CHANGE_PASSWORD
+        '403':
+        - ACCOUNT_INACTIVE
+        '404':
+        - EVENT_NOT_FOUND
+        '500':
+        - INTERNAL_SERVER_ERROR
+    put:
+      tags:
+      - Events
+      operationId: updateEvent
+      summary: Memperbarui kegiatan
+      description: |-
+        PUT penuh. Jika jadwal berubah saat event memiliki assignment atau alokasi, API mengembalikan EVENT_SCHEDULE_LOCKED; perubahan nama/deskripsi tanpa ubah waktu dapat dilakukan.
+
+        Akses aktual: ADMIN. Wajib menyelesaikan perubahan password jika diminta.
+
+        Prioritas P0; integrasi kandidat. Frontend P0: ADMIN.
+      x-prioritas: P0
+      x-status-integrasi: kandidat
+      x-role-aktual:
+      - ADMIN
+      x-role-frontend-p0:
+      - ADMIN
+      parameters:
+      - $ref: '#/components/parameters/Id'
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/EventUpdate'
+      responses:
+        '200':
+          description: Operasi berhasil.
+          content:
+            application/json:
+              schema:
+                allOf:
+                - $ref: '#/components/schemas/Success'
+                - type: object
+                  required:
+                  - data
+                  properties:
+                    data:
+                      $ref: '#/components/schemas/Event'
+              example:
+                success: true
+                data:
+                  id: 2
+                  name: Dokumentasi Seminar
+                  startTime: '2026-12-25T01:00:00.000Z'
+                  endTime: '2026-12-25T03:00:00.000Z'
+                  description: null
+                  services:
+                  - id: 1
+                    name: FOTOGRAFI
+                  createdAt: '2026-12-24T10:00:00.000Z'
+                  updatedAt: '2026-12-24T10:00:00.000Z'
+        '400':
+          $ref: '#/components/responses/ValidationError'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+        '404':
+          $ref: '#/components/responses/NotFound'
+        '409':
+          $ref: '#/components/responses/Conflict'
+        '500':
+          $ref: '#/components/responses/InternalServerError'
+      x-error-codes:
+        '400':
+        - VALIDATION_ERROR
+        - INVALID_JSON
+        '401':
+        - AUTHENTICATION_REQUIRED
+        - INVALID_TOKEN
+        - TOKEN_REVOKED
+        - MUST_CHANGE_PASSWORD
+        '403':
+        - ACCOUNT_INACTIVE
+        - FORBIDDEN
+        '404':
+        - EVENT_NOT_FOUND
+        - SERVICE_NOT_FOUND
+        '409':
+        - EVENT_SCHEDULE_LOCKED
+        - EVENT_CONCURRENT_MODIFICATION
+        '500':
+        - INTERNAL_SERVER_ERROR
+    delete:
+      tags:
+      - Events
+      operationId: deleteEvent
+      summary: Menghapus kegiatan
+      description: |-
+        Ditolak jika memiliki assignment atau alokasi. FK EventTask juga perlu diuji; penolakan FK yang tidak dipetakan dapat menjadi 500.
+
+        Akses aktual: ADMIN. Wajib menyelesaikan perubahan password jika diminta.
+
+        Prioritas P0; integrasi kandidat. Frontend P0: ADMIN.
+      x-prioritas: P0
+      x-status-integrasi: kandidat
+      x-role-aktual:
+      - ADMIN
+      x-role-frontend-p0:
+      - ADMIN
+      parameters:
+      - $ref: '#/components/parameters/Id'
+      responses:
+        '200':
+          description: Acara berhasil dihapus.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/SuccessMessageBody'
+              example:
+                success: true
+                data:
+                  message: Acara berhasil dihapus.
+        '400':
+          $ref: '#/components/responses/ValidationError'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+        '404':
+          $ref: '#/components/responses/NotFound'
+        '409':
+          $ref: '#/components/responses/Conflict'
+        '500':
+          $ref: '#/components/responses/InternalServerError'
+      x-error-codes:
+        '400':
+        - VALIDATION_ERROR
+        '401':
+        - AUTHENTICATION_REQUIRED
+        - INVALID_TOKEN
+        - TOKEN_REVOKED
+        - MUST_CHANGE_PASSWORD
+        '403':
+        - ACCOUNT_INACTIVE
+        - FORBIDDEN
+        '404':
+        - EVENT_NOT_FOUND
+        '409':
+        - EVENT_HAS_DEPENDENCIES
+        - EVENT_CONCURRENT_MODIFICATION
+        '500':
+        - INTERNAL_SERVER_ERROR
+  /event-tasks:
+    get:
+      tags:
+      - Event Tasks
+      operationId: listEventTasks
+      summary: Mendapatkan daftar pekerjaan per kegiatan
+      description: |-
+        Akses aktual: ADMIN, ANGGOTA. Wajib menyelesaikan perubahan password jika diminta.
+
+        Prioritas P1; integrasi di-luar-p0. Frontend P0: tidak digunakan.
+
+        Query bersifat strict: hanya parameter yang didokumentasikan. (page - 1) × limit tidak boleh melebihi 2147483647.
+      x-prioritas: P1
+      x-status-integrasi: di-luar-p0
+      x-role-aktual:
+      - ADMIN
+      - ANGGOTA
+      x-role-frontend-p0: []
+      parameters:
+      - $ref: '#/components/parameters/Page'
+      - $ref: '#/components/parameters/Limit'
+      - $ref: '#/components/parameters/EventIdQuery'
+      responses:
+        '200':
+          description: Operasi berhasil.
+          content:
+            application/json:
+              schema:
+                allOf:
+                - $ref: '#/components/schemas/Success'
+                - type: object
+                  required:
+                  - data
+                  properties:
+                    data:
+                      $ref: '#/components/schemas/PaginatedEventTasks'
+              example:
+                success: true
+                data:
+                  items:
+                  - id: 1
+                    eventId: 2
+                    serviceId: 1
+                    requiredMemberCount: 2
+                    roleNote: null
+                    staffingDeadline: null
+                    status: BELUM_DIMULAI
+                    service:
+                      id: 1
+                      name: FOTOGRAFI
+                    event:
+                      id: 2
+                      name: Dokumentasi Seminar
+                      startTime: '2026-12-25T01:00:00.000Z'
+                      endTime: '2026-12-25T03:00:00.000Z'
+                    createdAt: '2026-12-24T10:00:00.000Z'
+                    updatedAt: '2026-12-24T10:00:00.000Z'
+                  pagination:
+                    page: 1
+                    limit: 20
+                    total: 1
+                    totalPages: 1
+        '400':
+          $ref: '#/components/responses/ValidationError'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+        '404':
+          $ref: '#/components/responses/NotFound'
+        '500':
+          $ref: '#/components/responses/InternalServerError'
+      x-error-codes:
+        '400':
+        - VALIDATION_ERROR
+        '401':
+        - AUTHENTICATION_REQUIRED
+        - INVALID_TOKEN
+        - TOKEN_REVOKED
+        - MUST_CHANGE_PASSWORD
+        '403':
+        - ACCOUNT_INACTIVE
+        '404':
+        - EVENT_NOT_FOUND
+        '500':
+        - INTERNAL_SERVER_ERROR
+    post:
+      tags:
+      - Event Tasks
+      operationId: createEventTask
+      summary: Membuat pekerjaan per layanan
+      description: |-
+        Akses aktual: ADMIN. Wajib menyelesaikan perubahan password jika diminta.
+
+        Prioritas P1; integrasi di-luar-p0. Frontend P0: tidak digunakan.
+      x-prioritas: P1
+      x-status-integrasi: di-luar-p0
+      x-role-aktual:
+      - ADMIN
+      x-role-frontend-p0: []
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/EventTaskInput'
+      responses:
+        '201':
+          description: Data berhasil dibuat.
+          content:
+            application/json:
+              schema:
+                allOf:
+                - $ref: '#/components/schemas/Success'
+                - type: object
+                  required:
+                  - data
+                  properties:
+                    data:
+                      $ref: '#/components/schemas/EventTask'
+              example:
+                success: true
+                data:
+                  id: 1
+                  eventId: 2
+                  serviceId: 1
+                  requiredMemberCount: 2
+                  roleNote: null
+                  staffingDeadline: null
+                  status: BELUM_DIMULAI
+                  service:
+                    id: 1
+                    name: FOTOGRAFI
+                  event:
+                    id: 2
+                    name: Dokumentasi Seminar
+                    startTime: '2026-12-25T01:00:00.000Z'
+                    endTime: '2026-12-25T03:00:00.000Z'
+                  createdAt: '2026-12-24T10:00:00.000Z'
+                  updatedAt: '2026-12-24T10:00:00.000Z'
+        '400':
+          $ref: '#/components/responses/ValidationError'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+        '404':
+          $ref: '#/components/responses/NotFound'
+        '409':
+          $ref: '#/components/responses/Conflict'
+        '422':
+          $ref: '#/components/responses/UnprocessableEntity'
+        '500':
+          $ref: '#/components/responses/InternalServerError'
+      x-error-codes:
+        '400':
+        - VALIDATION_ERROR
+        - INVALID_JSON
+        '401':
+        - AUTHENTICATION_REQUIRED
+        - INVALID_TOKEN
+        - TOKEN_REVOKED
+        - MUST_CHANGE_PASSWORD
+        '403':
+        - ACCOUNT_INACTIVE
+        - FORBIDDEN
+        '404':
+        - EVENT_NOT_FOUND
+        '409':
+        - EVENT_TASK_CONCURRENT_MODIFICATION
+        - EVENT_TASK_HAS_DEPENDENCIES
+        '422':
+        - SERVICE_NOT_ATTACHED_TO_EVENT
+        '500':
+        - INTERNAL_SERVER_ERROR
+  /event-tasks/{id}:
+    get:
+      tags:
+      - Event Tasks
+      operationId: getEventTask
+      summary: Mendapatkan detail pekerjaan
+      description: |-
+        Akses aktual: ADMIN, ANGGOTA. Wajib menyelesaikan perubahan password jika diminta.
+
+        Prioritas P1; integrasi di-luar-p0. Frontend P0: tidak digunakan.
+      x-prioritas: P1
+      x-status-integrasi: di-luar-p0
+      x-role-aktual:
+      - ADMIN
+      - ANGGOTA
+      x-role-frontend-p0: []
+      parameters:
+      - $ref: '#/components/parameters/Id'
+      responses:
+        '200':
+          description: Operasi berhasil.
+          content:
+            application/json:
+              schema:
+                allOf:
+                - $ref: '#/components/schemas/Success'
+                - type: object
+                  required:
+                  - data
+                  properties:
+                    data:
+                      $ref: '#/components/schemas/EventTask'
+              example:
+                success: true
+                data:
+                  id: 1
+                  eventId: 2
+                  serviceId: 1
+                  requiredMemberCount: 2
+                  roleNote: null
+                  staffingDeadline: null
+                  status: BELUM_DIMULAI
+                  service:
+                    id: 1
+                    name: FOTOGRAFI
+                  event:
+                    id: 2
+                    name: Dokumentasi Seminar
+                    startTime: '2026-12-25T01:00:00.000Z'
+                    endTime: '2026-12-25T03:00:00.000Z'
+                  createdAt: '2026-12-24T10:00:00.000Z'
+                  updatedAt: '2026-12-24T10:00:00.000Z'
+        '400':
+          $ref: '#/components/responses/ValidationError'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+        '404':
+          $ref: '#/components/responses/NotFound'
+        '500':
+          $ref: '#/components/responses/InternalServerError'
+      x-error-codes:
+        '400':
+        - VALIDATION_ERROR
+        '401':
+        - AUTHENTICATION_REQUIRED
+        - INVALID_TOKEN
+        - TOKEN_REVOKED
+        - MUST_CHANGE_PASSWORD
+        '403':
+        - ACCOUNT_INACTIVE
+        '404':
+        - EVENT_TASK_NOT_FOUND
+        '500':
+        - INTERNAL_SERVER_ERROR
+    put:
+      tags:
+      - Event Tasks
+      operationId: updateEventTask
+      summary: Memperbarui pekerjaan
+      description: |-
+        Akses aktual: ADMIN. Wajib menyelesaikan perubahan password jika diminta.
+
+        Prioritas P1; integrasi di-luar-p0. Frontend P0: tidak digunakan.
+      x-prioritas: P1
+      x-status-integrasi: di-luar-p0
+      x-role-aktual:
+      - ADMIN
+      x-role-frontend-p0: []
+      parameters:
+      - $ref: '#/components/parameters/Id'
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/EventTaskUpdate'
+      responses:
+        '200':
+          description: Operasi berhasil.
+          content:
+            application/json:
+              schema:
+                allOf:
+                - $ref: '#/components/schemas/Success'
+                - type: object
+                  required:
+                  - data
+                  properties:
+                    data:
+                      $ref: '#/components/schemas/EventTask'
+              example:
+                success: true
+                data:
+                  id: 1
+                  eventId: 2
+                  serviceId: 1
+                  requiredMemberCount: 2
+                  roleNote: null
+                  staffingDeadline: null
+                  status: BELUM_DIMULAI
+                  service:
+                    id: 1
+                    name: FOTOGRAFI
+                  event:
+                    id: 2
+                    name: Dokumentasi Seminar
+                    startTime: '2026-12-25T01:00:00.000Z'
+                    endTime: '2026-12-25T03:00:00.000Z'
+                  createdAt: '2026-12-24T10:00:00.000Z'
+                  updatedAt: '2026-12-24T10:00:00.000Z'
+        '400':
+          $ref: '#/components/responses/ValidationError'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+        '404':
+          $ref: '#/components/responses/NotFound'
+        '409':
+          $ref: '#/components/responses/Conflict'
+        '422':
+          $ref: '#/components/responses/UnprocessableEntity'
+        '500':
+          $ref: '#/components/responses/InternalServerError'
+      x-error-codes:
+        '400':
+        - VALIDATION_ERROR
+        - INVALID_JSON
+        '401':
+        - AUTHENTICATION_REQUIRED
+        - INVALID_TOKEN
+        - TOKEN_REVOKED
+        - MUST_CHANGE_PASSWORD
+        '403':
+        - ACCOUNT_INACTIVE
+        - FORBIDDEN
+        '404':
+        - EVENT_TASK_NOT_FOUND
+        - EVENT_NOT_FOUND
+        '409':
+        - EVENT_TASK_CONCURRENT_MODIFICATION
+        - EVENT_TASK_HAS_DEPENDENCIES
+        '422':
+        - SERVICE_NOT_ATTACHED_TO_EVENT
+        '500':
+        - INTERNAL_SERVER_ERROR
+    delete:
+      tags:
+      - Event Tasks
+      operationId: deleteEventTask
+      summary: Menghapus pekerjaan
+      description: |-
+        Akses aktual: ADMIN. Wajib menyelesaikan perubahan password jika diminta.
+
+        Prioritas P1; integrasi di-luar-p0. Frontend P0: tidak digunakan.
+      x-prioritas: P1
+      x-status-integrasi: di-luar-p0
+      x-role-aktual:
+      - ADMIN
+      x-role-frontend-p0: []
+      parameters:
+      - $ref: '#/components/parameters/Id'
+      responses:
+        '200':
+          description: Tugas acara berhasil dihapus.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/SuccessMessageBody'
+              example:
+                success: true
+                data:
+                  message: Tugas acara berhasil dihapus.
+        '400':
+          $ref: '#/components/responses/ValidationError'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+        '404':
+          $ref: '#/components/responses/NotFound'
+        '409':
+          $ref: '#/components/responses/Conflict'
+        '500':
+          $ref: '#/components/responses/InternalServerError'
+      x-error-codes:
+        '400':
+        - VALIDATION_ERROR
+        '401':
+        - AUTHENTICATION_REQUIRED
+        - INVALID_TOKEN
+        - TOKEN_REVOKED
+        - MUST_CHANGE_PASSWORD
+        '403':
+        - ACCOUNT_INACTIVE
+        - FORBIDDEN
+        '404':
+        - EVENT_TASK_NOT_FOUND
+        - EVENT_NOT_FOUND
+        '409':
+        - EVENT_TASK_HAS_ASSIGNMENTS
+        - EVENT_TASK_CONCURRENT_MODIFICATION
+        - EVENT_TASK_HAS_DEPENDENCIES
+        '500':
+        - INTERNAL_SERVER_ERROR
+  /assignments:
+    get:
+      tags:
+      - Assignments
+      operationId: listAssignments
+      summary: Mendapatkan daftar penugasan
+      description: |-
+        BLOCKER hak akses: daftar/detail aktual tidak membatasi memberId sesuai sesi. ANGGOTA dilarang memakai endpoint umum pada frontend P0; gunakan /dashboard/me. Pengamanan backend wajib sebelum pelepasan integrasi P0. ADMIN boleh menyiapkan UI menggunakan mock/lingkungan uji, bukan menganggap endpoint sudah aman.
+
+        Akses aktual: ADMIN, ANGGOTA. Wajib menyelesaikan perubahan password jika diminta.
+
+        Prioritas P0; integrasi terblokir. Frontend P0: ADMIN.
+
+        Query bersifat strict: hanya parameter yang didokumentasikan. (page - 1) × limit tidak boleh melebihi 2147483647.
+      x-prioritas: P0
+      x-status-integrasi: terblokir
+      x-role-aktual:
+      - ADMIN
+      - ANGGOTA
+      x-role-frontend-p0:
+      - ADMIN
+      parameters:
+      - $ref: '#/components/parameters/Page'
+      - $ref: '#/components/parameters/Limit'
+      responses:
+        '200':
+          description: Operasi berhasil.
+          content:
+            application/json:
+              schema:
+                allOf:
+                - $ref: '#/components/schemas/Success'
+                - type: object
+                  required:
+                  - data
+                  properties:
+                    data:
+                      $ref: '#/components/schemas/PaginatedAssignments'
+              example:
+                success: true
+                data:
+                  items:
+                  - id: 1
+                    memberId: 1
+                    eventId: 2
+                    createdAt: '2026-12-24T10:00:00.000Z'
+                    updatedAt: '2026-12-24T10:00:00.000Z'
+                    member:
+                      id: 1
+                      fullName: Anggota Demo
+                      division: FOTOGRAFI
+                    event:
+                      id: 2
+                      name: Dokumentasi Seminar
+                      startTime: '2026-12-25T01:00:00.000Z'
+                      endTime: '2026-12-25T03:00:00.000Z'
+                  pagination:
+                    page: 1
+                    limit: 20
+                    total: 1
+                    totalPages: 1
+        '400':
+          $ref: '#/components/responses/ValidationError'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+        '500':
+          $ref: '#/components/responses/InternalServerError'
+      x-error-codes:
+        '400':
+        - VALIDATION_ERROR
+        '401':
+        - AUTHENTICATION_REQUIRED
+        - INVALID_TOKEN
+        - TOKEN_REVOKED
+        - MUST_CHANGE_PASSWORD
+        '403':
+        - ACCOUNT_INACTIVE
+        '500':
+        - INTERNAL_SERVER_ERROR
+    post:
+      tags:
+      - Assignments
+      operationId: createAssignment
+      summary: Menugaskan anggota ke kegiatan
+      description: |-
+        Penugasan sederhana; tidak membutuhkan konfirmasi anggota. Validasi duplikasi serta interval jadwal dilakukan oleh backend.
+
+        Akses aktual: ADMIN. Wajib menyelesaikan perubahan password jika diminta.
+
+        Prioritas P0; integrasi kandidat. Frontend P0: ADMIN.
+      x-prioritas: P0
+      x-status-integrasi: kandidat
+      x-role-aktual:
+      - ADMIN
+      x-role-frontend-p0:
+      - ADMIN
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/AssignmentInput'
+      responses:
+        '201':
+          description: Data berhasil dibuat.
+          content:
+            application/json:
+              schema:
+                allOf:
+                - $ref: '#/components/schemas/Success'
+                - type: object
+                  required:
+                  - data
+                  properties:
+                    data:
+                      $ref: '#/components/schemas/Assignment'
+              example:
+                success: true
+                data:
+                  id: 1
+                  memberId: 1
+                  eventId: 2
+                  createdAt: '2026-12-24T10:00:00.000Z'
+                  updatedAt: '2026-12-24T10:00:00.000Z'
+                  member:
+                    id: 1
+                    fullName: Anggota Demo
+                    division: FOTOGRAFI
+                  event:
+                    id: 2
+                    name: Dokumentasi Seminar
+                    startTime: '2026-12-25T01:00:00.000Z'
+                    endTime: '2026-12-25T03:00:00.000Z'
+        '400':
+          $ref: '#/components/responses/ValidationError'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+        '404':
+          $ref: '#/components/responses/NotFound'
+        '409':
+          $ref: '#/components/responses/Conflict'
+        '500':
+          $ref: '#/components/responses/InternalServerError'
+      x-error-codes:
+        '400':
+        - VALIDATION_ERROR
+        - INVALID_JSON
+        '401':
+        - AUTHENTICATION_REQUIRED
+        - INVALID_TOKEN
+        - TOKEN_REVOKED
+        - MUST_CHANGE_PASSWORD
+        '403':
+        - ACCOUNT_INACTIVE
+        - FORBIDDEN
+        '404':
+        - MEMBER_NOT_FOUND
+        - EVENT_NOT_FOUND
+        '409':
+        - ASSIGNMENT_ALREADY_EXISTS
+        - ASSIGNMENT_SCHEDULE_CONFLICT
+        - ASSIGNMENT_CONCURRENT_MODIFICATION
+        '500':
+        - INTERNAL_SERVER_ERROR
+  /assignments/{id}:
+    get:
+      tags:
+      - Assignments
+      operationId: getAssignment
+      summary: Mendapatkan detail penugasan
+      description: |-
+        BLOCKER hak akses: daftar/detail aktual tidak membatasi memberId sesuai sesi. ANGGOTA dilarang memakai endpoint umum pada frontend P0; gunakan /dashboard/me. Pengamanan backend wajib sebelum pelepasan integrasi P0. ADMIN boleh menyiapkan UI menggunakan mock/lingkungan uji, bukan menganggap endpoint sudah aman.
+
+        Akses aktual: ADMIN, ANGGOTA. Wajib menyelesaikan perubahan password jika diminta.
+
+        Prioritas P0; integrasi terblokir. Frontend P0: ADMIN.
+      x-prioritas: P0
+      x-status-integrasi: terblokir
+      x-role-aktual:
+      - ADMIN
+      - ANGGOTA
+      x-role-frontend-p0:
+      - ADMIN
+      parameters:
+      - $ref: '#/components/parameters/Id'
+      responses:
+        '200':
+          description: Operasi berhasil.
+          content:
+            application/json:
+              schema:
+                allOf:
+                - $ref: '#/components/schemas/Success'
+                - type: object
+                  required:
+                  - data
+                  properties:
+                    data:
+                      $ref: '#/components/schemas/Assignment'
+              example:
+                success: true
+                data:
+                  id: 1
+                  memberId: 1
+                  eventId: 2
+                  createdAt: '2026-12-24T10:00:00.000Z'
+                  updatedAt: '2026-12-24T10:00:00.000Z'
+                  member:
+                    id: 1
+                    fullName: Anggota Demo
+                    division: FOTOGRAFI
+                  event:
+                    id: 2
+                    name: Dokumentasi Seminar
+                    startTime: '2026-12-25T01:00:00.000Z'
+                    endTime: '2026-12-25T03:00:00.000Z'
+        '400':
+          $ref: '#/components/responses/ValidationError'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+        '404':
+          $ref: '#/components/responses/NotFound'
+        '500':
+          $ref: '#/components/responses/InternalServerError'
+      x-error-codes:
+        '400':
+        - VALIDATION_ERROR
+        '401':
+        - AUTHENTICATION_REQUIRED
+        - INVALID_TOKEN
+        - TOKEN_REVOKED
+        - MUST_CHANGE_PASSWORD
+        '403':
+        - ACCOUNT_INACTIVE
+        '404':
+        - ASSIGNMENT_NOT_FOUND
+        '500':
+        - INTERNAL_SERVER_ERROR
+    put:
+      tags:
+      - Assignments
+      operationId: updateAssignment
+      summary: Mengubah penugasan
+      description: |-
+        Akses aktual: ADMIN. Wajib menyelesaikan perubahan password jika diminta.
+
+        Prioritas P0; integrasi kandidat. Frontend P0: ADMIN.
+      x-prioritas: P0
+      x-status-integrasi: kandidat
+      x-role-aktual:
+      - ADMIN
+      x-role-frontend-p0:
+      - ADMIN
+      parameters:
+      - $ref: '#/components/parameters/Id'
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/AssignmentInput'
+      responses:
+        '200':
+          description: Operasi berhasil.
+          content:
+            application/json:
+              schema:
+                allOf:
+                - $ref: '#/components/schemas/Success'
+                - type: object
+                  required:
+                  - data
+                  properties:
+                    data:
+                      $ref: '#/components/schemas/Assignment'
+              example:
+                success: true
+                data:
+                  id: 1
+                  memberId: 1
+                  eventId: 2
+                  createdAt: '2026-12-24T10:00:00.000Z'
+                  updatedAt: '2026-12-24T10:00:00.000Z'
+                  member:
+                    id: 1
+                    fullName: Anggota Demo
+                    division: FOTOGRAFI
+                  event:
+                    id: 2
+                    name: Dokumentasi Seminar
+                    startTime: '2026-12-25T01:00:00.000Z'
+                    endTime: '2026-12-25T03:00:00.000Z'
+        '400':
+          $ref: '#/components/responses/ValidationError'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+        '404':
+          $ref: '#/components/responses/NotFound'
+        '409':
+          $ref: '#/components/responses/Conflict'
+        '500':
+          $ref: '#/components/responses/InternalServerError'
+      x-error-codes:
+        '400':
+        - VALIDATION_ERROR
+        - INVALID_JSON
+        '401':
+        - AUTHENTICATION_REQUIRED
+        - INVALID_TOKEN
+        - TOKEN_REVOKED
+        - MUST_CHANGE_PASSWORD
+        '403':
+        - ACCOUNT_INACTIVE
+        - FORBIDDEN
+        '404':
+        - ASSIGNMENT_NOT_FOUND
+        - MEMBER_NOT_FOUND
+        - EVENT_NOT_FOUND
+        '409':
+        - ASSIGNMENT_ALREADY_EXISTS
+        - ASSIGNMENT_SCHEDULE_CONFLICT
+        - ASSIGNMENT_CONCURRENT_MODIFICATION
+        '500':
+        - INTERNAL_SERVER_ERROR
+    delete:
+      tags:
+      - Assignments
+      operationId: deleteAssignment
+      summary: Menghapus penugasan
+      description: |-
+        Penghapusan fisik; bukan perubahan status DIBATALKAN. Histori yang mereferensikan assignment dapat menghalangi penghapusan.
+
+        Akses aktual: ADMIN. Wajib menyelesaikan perubahan password jika diminta.
+
+        Prioritas P0; integrasi kandidat. Frontend P0: ADMIN.
+      x-prioritas: P0
+      x-status-integrasi: kandidat
+      x-role-aktual:
+      - ADMIN
+      x-role-frontend-p0:
+      - ADMIN
+      parameters:
+      - $ref: '#/components/parameters/Id'
+      responses:
+        '200':
+          description: Penugasan berhasil dibatalkan.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/SuccessMessageBody'
+              example:
+                success: true
+                data:
+                  message: Penugasan berhasil dibatalkan.
+        '400':
+          $ref: '#/components/responses/ValidationError'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+        '404':
+          $ref: '#/components/responses/NotFound'
+        '409':
+          $ref: '#/components/responses/Conflict'
+        '500':
+          $ref: '#/components/responses/InternalServerError'
+      x-error-codes:
+        '400':
+        - VALIDATION_ERROR
+        '401':
+        - AUTHENTICATION_REQUIRED
+        - INVALID_TOKEN
+        - TOKEN_REVOKED
+        - MUST_CHANGE_PASSWORD
+        '403':
+        - ACCOUNT_INACTIVE
+        - FORBIDDEN
+        '404':
+        - ASSIGNMENT_NOT_FOUND
+        '409':
+        - ASSIGNMENT_ALREADY_EXISTS
+        - ASSIGNMENT_CONCURRENT_MODIFICATION
+        '500':
+        - INTERNAL_SERVER_ERROR
+  /equipment:
+    get:
+      tags:
+      - Equipment
+      operationId: listEquipment
+      summary: Mendapatkan daftar peralatan
+      description: |-
+        Route baca belum dibatasi ADMIN pada baseline. Frontend P0 hanya menggunakan endpoint ini untuk ADMIN; pembatasan UI bukan solusi keamanan.
+
+        Akses aktual: ADMIN, ANGGOTA. Wajib menyelesaikan perubahan password jika diminta.
+
+        Prioritas P0; integrasi perlu-review-akses. Frontend P0: ADMIN.
+
+        Query bersifat strict: hanya parameter yang didokumentasikan. (page - 1) × limit tidak boleh melebihi 2147483647.
+      x-prioritas: P0
+      x-status-integrasi: perlu-review-akses
+      x-role-aktual:
+      - ADMIN
+      - ANGGOTA
+      x-role-frontend-p0:
+      - ADMIN
+      parameters:
+      - $ref: '#/components/parameters/Page'
+      - $ref: '#/components/parameters/Limit'
+      responses:
+        '200':
+          description: Operasi berhasil.
+          content:
+            application/json:
+              schema:
+                allOf:
+                - $ref: '#/components/schemas/Success'
+                - type: object
+                  required:
+                  - data
+                  properties:
+                    data:
+                      $ref: '#/components/schemas/PaginatedEquipment'
+              example:
+                success: true
+                data:
+                  items:
+                  - id: 3
+                    name: Kamera Demo
+                    description: null
+                    totalQuantity: 5
+                    createdAt: '2026-12-24T10:00:00.000Z'
+                    updatedAt: '2026-12-24T10:00:00.000Z'
+                  pagination:
+                    page: 1
+                    limit: 20
+                    total: 1
+                    totalPages: 1
+        '400':
+          $ref: '#/components/responses/ValidationError'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+        '500':
+          $ref: '#/components/responses/InternalServerError'
+      x-error-codes:
+        '400':
+        - VALIDATION_ERROR
+        '401':
+        - AUTHENTICATION_REQUIRED
+        - INVALID_TOKEN
+        - TOKEN_REVOKED
+        - MUST_CHANGE_PASSWORD
+        '403':
+        - ACCOUNT_INACTIVE
+        '500':
+        - INTERNAL_SERVER_ERROR
+    post:
+      tags:
+      - Equipment
+      operationId: createEquipment
+      summary: Menambah peralatan
+      description: |-
+        Akses aktual: ADMIN. Wajib menyelesaikan perubahan password jika diminta.
+
+        Prioritas P0; integrasi kandidat. Frontend P0: ADMIN.
+      x-prioritas: P0
+      x-status-integrasi: kandidat
+      x-role-aktual:
+      - ADMIN
+      x-role-frontend-p0:
+      - ADMIN
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/EquipmentInput'
+      responses:
+        '201':
+          description: Data berhasil dibuat.
+          content:
+            application/json:
+              schema:
+                allOf:
+                - $ref: '#/components/schemas/Success'
+                - type: object
+                  required:
+                  - data
+                  properties:
+                    data:
+                      $ref: '#/components/schemas/Equipment'
+              example:
+                success: true
+                data:
+                  id: 3
+                  name: Kamera Demo
+                  description: null
+                  totalQuantity: 5
+                  createdAt: '2026-12-24T10:00:00.000Z'
+                  updatedAt: '2026-12-24T10:00:00.000Z'
+        '400':
+          $ref: '#/components/responses/ValidationError'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+        '409':
+          $ref: '#/components/responses/Conflict'
+        '500':
+          $ref: '#/components/responses/InternalServerError'
+      x-error-codes:
+        '400':
+        - VALIDATION_ERROR
+        - INVALID_JSON
+        '401':
+        - AUTHENTICATION_REQUIRED
+        - INVALID_TOKEN
+        - TOKEN_REVOKED
+        - MUST_CHANGE_PASSWORD
+        '403':
+        - ACCOUNT_INACTIVE
+        - FORBIDDEN
+        '409':
+        - EQUIPMENT_NAME_ALREADY_EXISTS
+        '500':
+        - INTERNAL_SERVER_ERROR
+  /equipment/{id}:
+    get:
+      tags:
+      - Equipment
+      operationId: getEquipment
+      summary: Mendapatkan detail peralatan
+      description: |-
+        Route baca belum dibatasi ADMIN pada baseline. Frontend P0 hanya menggunakan endpoint ini untuk ADMIN; pembatasan UI bukan solusi keamanan.
+
+        Akses aktual: ADMIN, ANGGOTA. Wajib menyelesaikan perubahan password jika diminta.
+
+        Prioritas P0; integrasi perlu-review-akses. Frontend P0: ADMIN.
+      x-prioritas: P0
+      x-status-integrasi: perlu-review-akses
+      x-role-aktual:
+      - ADMIN
+      - ANGGOTA
+      x-role-frontend-p0:
+      - ADMIN
+      parameters:
+      - $ref: '#/components/parameters/Id'
+      responses:
+        '200':
+          description: Operasi berhasil.
+          content:
+            application/json:
+              schema:
+                allOf:
+                - $ref: '#/components/schemas/Success'
+                - type: object
+                  required:
+                  - data
+                  properties:
+                    data:
+                      $ref: '#/components/schemas/Equipment'
+              example:
+                success: true
+                data:
+                  id: 3
+                  name: Kamera Demo
+                  description: null
+                  totalQuantity: 5
+                  createdAt: '2026-12-24T10:00:00.000Z'
+                  updatedAt: '2026-12-24T10:00:00.000Z'
+        '400':
+          $ref: '#/components/responses/ValidationError'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+        '404':
+          $ref: '#/components/responses/NotFound'
+        '500':
+          $ref: '#/components/responses/InternalServerError'
+      x-error-codes:
+        '400':
+        - VALIDATION_ERROR
+        '401':
+        - AUTHENTICATION_REQUIRED
+        - INVALID_TOKEN
+        - TOKEN_REVOKED
+        - MUST_CHANGE_PASSWORD
+        '403':
+        - ACCOUNT_INACTIVE
+        '404':
+        - EQUIPMENT_NOT_FOUND
+        '500':
+        - INTERNAL_SERVER_ERROR
+    put:
+      tags:
+      - Equipment
+      operationId: updateEquipment
+      summary: Mengubah peralatan
+      description: |-
+        Akses aktual: ADMIN. Wajib menyelesaikan perubahan password jika diminta.
+
+        Prioritas P0; integrasi kandidat. Frontend P0: ADMIN.
+      x-prioritas: P0
+      x-status-integrasi: kandidat
+      x-role-aktual:
+      - ADMIN
+      x-role-frontend-p0:
+      - ADMIN
+      parameters:
+      - $ref: '#/components/parameters/Id'
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/EquipmentInput'
+      responses:
+        '200':
+          description: Operasi berhasil.
+          content:
+            application/json:
+              schema:
+                allOf:
+                - $ref: '#/components/schemas/Success'
+                - type: object
+                  required:
+                  - data
+                  properties:
+                    data:
+                      $ref: '#/components/schemas/Equipment'
+              example:
+                success: true
+                data:
+                  id: 3
+                  name: Kamera Demo
+                  description: null
+                  totalQuantity: 5
+                  createdAt: '2026-12-24T10:00:00.000Z'
+                  updatedAt: '2026-12-24T10:00:00.000Z'
+        '400':
+          $ref: '#/components/responses/ValidationError'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+        '404':
+          $ref: '#/components/responses/NotFound'
+        '409':
+          $ref: '#/components/responses/Conflict'
+        '500':
+          $ref: '#/components/responses/InternalServerError'
+      x-error-codes:
+        '400':
+        - VALIDATION_ERROR
+        - INVALID_JSON
+        '401':
+        - AUTHENTICATION_REQUIRED
+        - INVALID_TOKEN
+        - TOKEN_REVOKED
+        - MUST_CHANGE_PASSWORD
+        '403':
+        - ACCOUNT_INACTIVE
+        - FORBIDDEN
+        '404':
+        - EQUIPMENT_NOT_FOUND
+        '409':
+        - EQUIPMENT_NAME_ALREADY_EXISTS
+        - EQUIPMENT_QUANTITY_BELOW_ALLOCATED
+        - EQUIPMENT_CONCURRENT_MODIFICATION
+        '500':
+        - INTERNAL_SERVER_ERROR
+    delete:
+      tags:
+      - Equipment
+      operationId: deleteEquipment
+      summary: Menghapus peralatan
+      description: |-
+        Akses aktual: ADMIN. Wajib menyelesaikan perubahan password jika diminta.
+
+        Prioritas P0; integrasi kandidat. Frontend P0: ADMIN.
+      x-prioritas: P0
+      x-status-integrasi: kandidat
+      x-role-aktual:
+      - ADMIN
+      x-role-frontend-p0:
+      - ADMIN
+      parameters:
+      - $ref: '#/components/parameters/Id'
+      responses:
+        '200':
+          description: Peralatan berhasil dihapus.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/SuccessMessageBody'
+              example:
+                success: true
+                data:
+                  message: Peralatan berhasil dihapus.
+        '400':
+          $ref: '#/components/responses/ValidationError'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+        '404':
+          $ref: '#/components/responses/NotFound'
+        '409':
+          $ref: '#/components/responses/Conflict'
+        '500':
+          $ref: '#/components/responses/InternalServerError'
+      x-error-codes:
+        '400':
+        - VALIDATION_ERROR
+        '401':
+        - AUTHENTICATION_REQUIRED
+        - INVALID_TOKEN
+        - TOKEN_REVOKED
+        - MUST_CHANGE_PASSWORD
+        '403':
+        - ACCOUNT_INACTIVE
+        - FORBIDDEN
+        '404':
+        - EQUIPMENT_NOT_FOUND
+        '409':
+        - EQUIPMENT_HAS_ALLOCATIONS
+        - EQUIPMENT_CONCURRENT_MODIFICATION
+        '500':
+        - INTERNAL_SERVER_ERROR
+  /events/{eventId}/equipment:
+    get:
+      tags:
+      - Event Equipment
+      operationId: listEventEquipment
+      summary: Mendapatkan alokasi alat kegiatan
+      description: |-
+        Route baca belum dibatasi ADMIN pada baseline. Frontend P0 hanya menggunakan endpoint ini untuk ADMIN; pembatasan UI bukan solusi keamanan.
+
+        Akses aktual: ADMIN, ANGGOTA. Wajib menyelesaikan perubahan password jika diminta.
+
+        Prioritas P0; integrasi perlu-review-akses. Frontend P0: ADMIN.
+      x-prioritas: P0
+      x-status-integrasi: perlu-review-akses
+      x-role-aktual:
+      - ADMIN
+      - ANGGOTA
+      x-role-frontend-p0:
+      - ADMIN
+      parameters:
+      - $ref: '#/components/parameters/EventId'
+      responses:
+        '200':
+          description: Operasi berhasil.
+          content:
+            application/json:
+              schema:
+                allOf:
+                - $ref: '#/components/schemas/Success'
+                - type: object
+                  required:
+                  - data
+                  properties:
+                    data:
+                      $ref: '#/components/schemas/EventEquipmentList'
+              example:
+                success: true
+                data:
+                  items:
+                  - eventId: 2
+                    equipmentId: 3
+                    quantity: 2
+                    createdAt: '2026-12-24T10:00:00.000Z'
+                    equipment:
+                      id: 3
+                      name: Kamera Demo
+                      description: null
+                      totalQuantity: 5
+        '400':
+          $ref: '#/components/responses/ValidationError'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+        '404':
+          $ref: '#/components/responses/NotFound'
+        '500':
+          $ref: '#/components/responses/InternalServerError'
+      x-error-codes:
+        '400':
+        - VALIDATION_ERROR
+        '401':
+        - AUTHENTICATION_REQUIRED
+        - INVALID_TOKEN
+        - TOKEN_REVOKED
+        - MUST_CHANGE_PASSWORD
+        '403':
+        - ACCOUNT_INACTIVE
+        '404':
+        - EVENT_NOT_FOUND
+        '500':
+        - INTERNAL_SERVER_ERROR
+    post:
+      tags:
+      - Event Equipment
+      operationId: allocateEquipment
+      summary: Membuat atau memperbarui alokasi alat
+      description: |-
+        Upsert; quantity menggantikan jumlah lama. Response 200 untuk create/update, bukan 201. Stok divalidasi terhadap alokasi event lain dengan interval overlap (perhitungan konservatif).
+
+        Akses aktual: ADMIN. Wajib menyelesaikan perubahan password jika diminta.
+
+        Prioritas P0; integrasi kandidat. Frontend P0: ADMIN.
+      x-prioritas: P0
+      x-status-integrasi: kandidat
+      x-role-aktual:
+      - ADMIN
+      x-role-frontend-p0:
+      - ADMIN
+      parameters:
+      - $ref: '#/components/parameters/EventId'
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/EventEquipmentInput'
+      responses:
+        '200':
+          description: Operasi berhasil.
+          content:
+            application/json:
+              schema:
+                allOf:
+                - $ref: '#/components/schemas/Success'
+                - type: object
+                  required:
+                  - data
+                  properties:
+                    data:
+                      $ref: '#/components/schemas/EventEquipment'
+              example:
+                success: true
+                data:
+                  eventId: 2
+                  equipmentId: 3
+                  quantity: 2
+                  createdAt: '2026-12-24T10:00:00.000Z'
+                  equipment:
+                    id: 3
+                    name: Kamera Demo
+                    description: null
+                    totalQuantity: 5
+        '400':
+          $ref: '#/components/responses/ValidationError'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+        '404':
+          $ref: '#/components/responses/NotFound'
+        '409':
+          $ref: '#/components/responses/Conflict'
+        '500':
+          $ref: '#/components/responses/InternalServerError'
+      x-error-codes:
+        '400':
+        - VALIDATION_ERROR
+        - INVALID_JSON
+        '401':
+        - AUTHENTICATION_REQUIRED
+        - INVALID_TOKEN
+        - TOKEN_REVOKED
+        - MUST_CHANGE_PASSWORD
+        '403':
+        - ACCOUNT_INACTIVE
+        - FORBIDDEN
+        '404':
+        - EVENT_NOT_FOUND
+        - EQUIPMENT_NOT_FOUND
+        '409':
+        - EQUIPMENT_STOCK_INSUFFICIENT
+        - EVENT_EQUIPMENT_CONCURRENT_MODIFICATION
+        '500':
+        - INTERNAL_SERVER_ERROR
+  /events/{eventId}/equipment/{equipmentId}:
+    delete:
+      tags:
+      - Event Equipment
+      operationId: removeEventEquipment
+      summary: Menghapus alokasi alat kegiatan
+      description: |-
+        Akses aktual: ADMIN. Wajib menyelesaikan perubahan password jika diminta.
+
+        Prioritas P0; integrasi kandidat. Frontend P0: ADMIN.
+      x-prioritas: P0
+      x-status-integrasi: kandidat
+      x-role-aktual:
+      - ADMIN
+      x-role-frontend-p0:
+      - ADMIN
+      parameters:
+      - $ref: '#/components/parameters/EventId'
+      - $ref: '#/components/parameters/EquipmentId'
+      responses:
+        '200':
+          description: Alokasi peralatan berhasil dihapus.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/SuccessMessageBody'
+              example:
+                success: true
+                data:
+                  message: Alokasi peralatan berhasil dihapus.
+        '400':
+          $ref: '#/components/responses/ValidationError'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+        '404':
+          $ref: '#/components/responses/NotFound'
+        '409':
+          $ref: '#/components/responses/Conflict'
+        '500':
+          $ref: '#/components/responses/InternalServerError'
+      x-error-codes:
+        '400':
+        - VALIDATION_ERROR
+        '401':
+        - AUTHENTICATION_REQUIRED
+        - INVALID_TOKEN
+        - TOKEN_REVOKED
+        - MUST_CHANGE_PASSWORD
+        '403':
+        - ACCOUNT_INACTIVE
+        - FORBIDDEN
+        '404':
+        - EVENT_NOT_FOUND
+        - EVENT_EQUIPMENT_NOT_FOUND
+        '409':
+        - EVENT_EQUIPMENT_CONCURRENT_MODIFICATION
+        '500':
+        - INTERNAL_SERVER_ERROR
   /dashboard/admin:
     get:
-      tags: [Dashboard]
+      tags:
+      - Dashboard
+      operationId: getAdminDashboard
       summary: Mendapatkan ringkasan dashboard ADMIN
+      description: |-
+        Response aktual memuat metrik workflow P1. P0 gunakan upcomingEventsCount, membersByStatus, dan indikasi lowStockEquipment; jangan gunakan activeAssignmentsCount sebagai hitungan jadwal, atau metrik konfirmasi/personel sebagai progres. Untuk total assignment gunakan pagination.total dari daftar admin setelah blocker akses diperbaiki.
+
+        Akses aktual: ADMIN. Wajib menyelesaikan perubahan password jika diminta.
+
+        Prioritas P0; integrasi terbatas. Frontend P0: ADMIN.
+      x-prioritas: P0
+      x-status-integrasi: terbatas
+      x-role-aktual:
+      - ADMIN
+      x-role-frontend-p0:
+      - ADMIN
       responses:
         '200':
-          description: Data dashboard admin
+          description: Operasi berhasil.
           content:
             application/json:
               schema:
                 allOf:
-                  - $ref: '#/components/schemas/Success'
-                  - type: object
-                    properties:
-                      data:
-                        type: object
-                        description: Ringkasan acara, penugasan, kebutuhan personel, status anggota, dan stok peralatan.
-                        additionalProperties: true
-        '403': { $ref: '#/components/responses/Forbidden' }
-
+                - $ref: '#/components/schemas/Success'
+                - type: object
+                  required:
+                  - data
+                  properties:
+                    data:
+                      $ref: '#/components/schemas/AdminDashboard'
+              example:
+                success: true
+                data:
+                  upcomingEventsCount: 1
+                  activeAssignmentsCount: 1
+                  pendingConfirmationsCount: 1
+                  rejectedAssignmentsCount: 0
+                  tasksNeedingReplacementCount: 0
+                  tasksUnassignedCount: 0
+                  tasksUnderstaffedCount: 0
+                  overdueStaffingCount: 0
+                  tasksNeedingReplacement: []
+                  membersByStatus:
+                    BERTUGAS: 0
+                    AKAN_BERTUGAS: 1
+                    KOSONG: 0
+                  lowStockEquipment: []
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+        '500':
+          $ref: '#/components/responses/InternalServerError'
+      x-error-codes:
+        '401':
+        - AUTHENTICATION_REQUIRED
+        - INVALID_TOKEN
+        - TOKEN_REVOKED
+        - MUST_CHANGE_PASSWORD
+        '403':
+        - ACCOUNT_INACTIVE
+        - FORBIDDEN
+        '500':
+        - INTERNAL_SERVER_ERROR
   /dashboard/me:
     get:
-      tags: [Dashboard]
-      summary: Mendapatkan ringkasan dashboard anggota
+      tags:
+      - Dashboard
+      operationId: getMemberDashboard
+      summary: Mendapatkan dashboard anggota pribadi
+      description: |-
+        memberId dari sesi; tidak menerima memberId dari query. Gunakan upcomingAssignments serta jadwal event untuk P0, bukan tombol konfirmasi, workflow status, riwayat atau notifikasi. Jika memberId tidak ada, service menghasilkan array kosong dan unreadCount 0.
+
+        Akses aktual: ANGGOTA. Wajib menyelesaikan perubahan password jika diminta.
+
+        Prioritas P0; integrasi terbatas. Frontend P0: ANGGOTA.
+      x-prioritas: P0
+      x-status-integrasi: terbatas
+      x-role-aktual:
+      - ANGGOTA
+      x-role-frontend-p0:
+      - ANGGOTA
       responses:
         '200':
-          description: Data dashboard anggota
+          description: Operasi berhasil.
           content:
             application/json:
               schema:
                 allOf:
-                  - $ref: '#/components/schemas/Success'
-                  - type: object
-                    properties:
-                      data:
-                        type: object
-                        properties:
-                          upcomingAssignments: { type: array, items: { type: object, additionalProperties: true } }
-                          pendingConfirmations: { type: array, items: { type: object, additionalProperties: true } }
-                          activeAssignments: { type: array, items: { type: object, additionalProperties: true } }
-                          recentNotifications:
-                            type: array
-                            description: Fallback saat ini; selalu array kosong.
-                            items: { type: object }
-                          unreadCount:
-                            type: integer
-                            description: Fallback saat ini; selalu 0.
-        '403': { $ref: '#/components/responses/Forbidden' }
-
+                - $ref: '#/components/schemas/Success'
+                - type: object
+                  required:
+                  - data
+                  properties:
+                    data:
+                      $ref: '#/components/schemas/MemberDashboard'
+              example:
+                success: true
+                data:
+                  upcomingAssignments:
+                  - id: 1
+                    eventId: 2
+                    eventTaskId: null
+                    memberId: 1
+                    status: MENUNGGU_KONFIRMASI
+                    rejectionReason: null
+                    confirmationDeadline: null
+                    createdAt: '2026-12-24T10:00:00.000Z'
+                    updatedAt: '2026-12-24T10:00:00.000Z'
+                    event:
+                      id: 2
+                      name: Dokumentasi Seminar
+                      startTime: '2026-12-25T01:00:00.000Z'
+                      endTime: '2026-12-25T03:00:00.000Z'
+                    eventTask: null
+                  pendingConfirmations:
+                  - id: 1
+                    eventId: 2
+                    eventTaskId: null
+                    memberId: 1
+                    status: MENUNGGU_KONFIRMASI
+                    rejectionReason: null
+                    confirmationDeadline: null
+                    createdAt: '2026-12-24T10:00:00.000Z'
+                    updatedAt: '2026-12-24T10:00:00.000Z'
+                    event:
+                      id: 2
+                      name: Dokumentasi Seminar
+                      startTime: '2026-12-25T01:00:00.000Z'
+                      endTime: '2026-12-25T03:00:00.000Z'
+                    eventTask: null
+                  activeAssignments: []
+                  recentNotifications: []
+                  unreadCount: 0
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+        '500':
+          $ref: '#/components/responses/InternalServerError'
+      x-error-codes:
+        '401':
+        - AUTHENTICATION_REQUIRED
+        - INVALID_TOKEN
+        - TOKEN_REVOKED
+        - MUST_CHANGE_PASSWORD
+        '403':
+        - ACCOUNT_INACTIVE
+        - FORBIDDEN
+        '500':
+        - INTERNAL_SERVER_ERROR
 components:
   securitySchemes:
     bearerAuth:
       type: http
       scheme: bearer
       bearerFormat: JWT
-
   parameters:
     Id:
       name: id
       in: path
       required: true
-      schema: { type: integer, minimum: 1 }
+      schema:
+        type: integer
+        minimum: 1
+        maximum: 2147483647
+    EventId:
+      name: eventId
+      in: path
+      required: true
+      schema:
+        type: integer
+        minimum: 1
+        maximum: 2147483647
+    EquipmentId:
+      name: equipmentId
+      in: path
+      required: true
+      schema:
+        type: integer
+        minimum: 1
+        maximum: 2147483647
+    EventIdQuery:
+      name: eventId
+      in: query
+      required: true
+      schema:
+        type: integer
+        minimum: 1
+        maximum: 2147483647
     Page:
       name: page
       in: query
       required: false
-      schema: { type: integer, minimum: 1, default: 1 }
+      schema:
+        type: integer
+        minimum: 1
+        maximum: 2147483647
+        default: 1
     Limit:
       name: limit
       in: query
       required: false
-      schema: { type: integer, minimum: 1, maximum: 100, default: 20 }
-
+      schema:
+        type: integer
+        minimum: 1
+        maximum: 100
+        default: 20
   responses:
     ValidationError:
-      description: Input atau parameter tidak valid.
+      description: Input/parameter atau JSON tidak valid. Lihat x-error-codes pada operasi.
       content:
         application/json:
-          schema: { $ref: '#/components/schemas/ErrorResponse' }
+          schema:
+            $ref: '#/components/schemas/ErrorResponse'
     Unauthorized:
-      description: Autentikasi gagal atau token tidak valid.
+      description: Autentikasi gagal, password saat ini salah, atau wajib ganti password. Lihat x-error-codes pada
+        operasi.
       content:
         application/json:
-          schema: { $ref: '#/components/schemas/ErrorResponse' }
-    InvalidCredentials:
-      description: Username/email atau password salah.
-      content:
-        application/json:
-          schema: { $ref: '#/components/schemas/ErrorResponse' }
+          schema:
+            $ref: '#/components/schemas/ErrorResponse'
     Forbidden:
-      description: Akun atau role tidak diizinkan mengakses operasi ini.
+      description: Akun atau role tidak diizinkan. Lihat x-error-codes pada operasi.
       content:
         application/json:
-          schema: { $ref: '#/components/schemas/ErrorResponse' }
+          schema:
+            $ref: '#/components/schemas/ErrorResponse'
     NotFound:
-      description: Data tidak ditemukan.
+      description: Resource tidak ditemukan. Lihat x-error-codes pada operasi.
       content:
         application/json:
-          schema: { $ref: '#/components/schemas/ErrorResponse' }
+          schema:
+            $ref: '#/components/schemas/ErrorResponse'
     Conflict:
-      description: Operasi bertentangan dengan kondisi data saat ini.
+      description: Konflik aturan bisnis/perubahan konkuren. Lihat x-error-codes pada operasi.
       content:
         application/json:
-          schema: { $ref: '#/components/schemas/ErrorResponse' }
-    SuccessMessage:
-      description: Operasi berhasil.
+          schema:
+            $ref: '#/components/schemas/ErrorResponse'
+    UnprocessableEntity:
+      description: Layanan tidak terdaftar pada kegiatan.
       content:
         application/json:
-          schema: { $ref: '#/components/schemas/SuccessMessageBody' }
-
+          schema:
+            $ref: '#/components/schemas/ErrorResponse'
+    InternalServerError:
+      description: Kesalahan internal; tampilkan pesan generik.
+      content:
+        application/json:
+          schema:
+            $ref: '#/components/schemas/ErrorResponse'
   schemas:
     Success:
       type: object
-      required: [success, data]
+      required:
+      - success
+      - data
       properties:
-        success: { type: boolean, example: true }
+        success:
+          type: boolean
+          enum:
+          - true
         data: {}
-
     SuccessMessageBody:
       type: object
+      required:
+      - success
+      - data
       properties:
-        success: { type: boolean, example: true }
+        success:
+          type: boolean
+          enum:
+          - true
         data:
           type: object
+          required:
+          - message
           properties:
-            message: { type: string }
-
+            message:
+              type: string
     ErrorResponse:
       type: object
-      required: [success, error]
+      required:
+      - success
+      - error
       properties:
-        success: { type: boolean, example: false }
+        success:
+          type: boolean
+          enum:
+          - false
         error:
           type: object
-          required: [code, message]
+          required:
+          - code
+          - message
           properties:
-            code: { type: string }
-            message: { type: string }
+            code:
+              type: string
+            message:
+              type: string
             details:
               type: array
               items:
                 type: object
+                required:
+                - path
+                - message
                 properties:
                   path:
-                    oneOf:
+                    type: array
+                    items:
+                      oneOf:
                       - type: string
-                      - type: array
-                        items: {}
-                  message: { type: string }
-
-    LoginData:
+                      - type: integer
+                  message:
+                    type: string
+    Health:
       type: object
+      required:
+      - status
+      - service
+      - timestamp
       properties:
-        accessToken: { type: string }
-        tokenType: { type: string, example: Bearer }
-        expiresIn: { type: string, example: 8h }
-        user: { $ref: '#/components/schemas/AuthUser' }
-
-    AuthUser:
-      type: object
-      properties:
-        id: { type: integer }
-        name: { type: string }
-        username: { type: string }
-        email: { type: string }
-        role: { $ref: '#/components/schemas/Role' }
-        memberId: { type: integer, nullable: true }
-        mustChangePassword: { type: boolean }
-
+        status:
+          type: string
+          enum:
+          - ok
+        service:
+          type: string
+          enum:
+          - simdok-api
+        timestamp:
+          type: string
+          format: date-time
     Role:
       type: string
-      enum: [ADMIN, ANGGOTA]
-
+      enum:
+      - ADMIN
+      - ANGGOTA
     Division:
       type: string
-      enum: [FOTOGRAFI, VIDEOGRAFI, BROADCAST, DRONE, LED]
-
+      enum:
+      - FOTOGRAFI
+      - VIDEOGRAFI
+      - BROADCAST
+      - DRONE
+      - LED
     MemberStatus:
       type: string
-      enum: [BERTUGAS, AKAN_BERTUGAS, KOSONG]
-
+      enum:
+      - BERTUGAS
+      - AKAN_BERTUGAS
+      - KOSONG
+    AssignmentStatus:
+      type: string
+      enum:
+      - MENUNGGU_KONFIRMASI
+      - DITERIMA
+      - DITOLAK
+      - BERJALAN
+      - SELESAI
+      - DIBATALKAN
+    EventTaskStatus:
+      type: string
+      enum:
+      - BELUM_DIMULAI
+      - SIAP_DIKERJAKAN
+      - BERJALAN
+      - SELESAI
+      - DIBATALKAN
+    StaffingStatus:
+      type: string
+      enum:
+      - BELUM_DITUGASKAN
+      - MENUNGGU_KONFIRMASI
+      - KURANG_PERSONEL
+      - TERPENUHI
+    LoginInput:
+      type: object
+      required:
+      - identifier
+      - password
+      properties:
+        identifier:
+          type: string
+          minLength: 1
+          maxLength: 191
+          description: Username atau email, di-trim.
+        password:
+          type: string
+          minLength: 1
+          maxLength: 72
+          format: password
+          writeOnly: true
+          description: Maksimal 72 byte UTF-8; panjang karakter bukan pengganti batas byte.
+      additionalProperties: false
+      example:
+        identifier: anggota.demo
+        password: <password-demo>
+    ChangePasswordInput:
+      type: object
+      required:
+      - currentPassword
+      - newPassword
+      properties:
+        currentPassword:
+          type: string
+          minLength: 1
+          maxLength: 72
+          format: password
+          writeOnly: true
+          description: Maksimal 72 byte UTF-8; panjang karakter bukan pengganti batas byte.
+        newPassword:
+          type: string
+          minLength: 8
+          maxLength: 72
+          format: password
+          writeOnly: true
+          description: Maksimal 72 byte UTF-8; panjang karakter bukan pengganti batas byte.
+      additionalProperties: false
+      example:
+        currentPassword: <password-lama>
+        newPassword: <password-baru>
+    AuthUser:
+      type: object
+      required:
+      - id
+      - name
+      - username
+      - email
+      - role
+      - memberId
+      - mustChangePassword
+      properties:
+        id:
+          type: integer
+          minimum: 1
+          maximum: 2147483647
+        name:
+          type: string
+        username:
+          type: string
+        email:
+          type: string
+          format: email
+        role:
+          $ref: '#/components/schemas/Role'
+        memberId:
+          type: integer
+          minimum: 1
+          maximum: 2147483647
+          nullable: true
+        mustChangePassword:
+          type: boolean
+      example:
+        id: 2
+        name: Anggota Demo
+        username: anggota.demo
+        email: anggota@example.test
+        role: ANGGOTA
+        memberId: 1
+        mustChangePassword: false
+    LoginData:
+      type: object
+      required:
+      - accessToken
+      - tokenType
+      - expiresIn
+      - user
+      properties:
+        accessToken:
+          type: string
+        tokenType:
+          type: string
+          enum:
+          - Bearer
+        expiresIn:
+          type: string
+          example: 8h
+          description: Durasi konfigurasi JWT_EXPIRES_IN; bukan timestamp.
+        user:
+          $ref: '#/components/schemas/AuthUser'
+      example:
+        accessToken: <jwt-demo>
+        tokenType: Bearer
+        expiresIn: 8h
+        user:
+          id: 2
+          name: Anggota Demo
+          username: anggota.demo
+          email: anggota@example.test
+          role: ANGGOTA
+          memberId: 1
+          mustChangePassword: false
     Pagination:
       type: object
+      required:
+      - page
+      - limit
+      - total
+      - totalPages
       properties:
-        page: { type: integer }
-        limit: { type: integer }
-        total: { type: integer }
-        totalPages: { type: integer }
-
+        page:
+          type: integer
+          minimum: 1
+          maximum: 2147483647
+        limit:
+          type: integer
+          minimum: 1
+          maximum: 100
+        total:
+          type: integer
+          minimum: 0
+        totalPages:
+          type: integer
+          minimum: 0
     MemberInput:
       type: object
-      required: [fullName, division]
-      additionalProperties: false
+      required:
+      - fullName
+      - division
       properties:
-        fullName: { type: string, minLength: 1, maxLength: 150 }
-        division: { $ref: '#/components/schemas/Division' }
-
+        fullName:
+          type: string
+          minLength: 1
+          maxLength: 150
+          description: Di-trim.
+        division:
+          $ref: '#/components/schemas/Division'
+      additionalProperties: false
+      example:
+        fullName: Anggota Demo
+        division: FOTOGRAFI
+    MemberSummary:
+      type: object
+      required:
+      - id
+      - fullName
+      - division
+      properties:
+        id:
+          type: integer
+          minimum: 1
+          maximum: 2147483647
+        fullName:
+          type: string
+        division:
+          $ref: '#/components/schemas/Division'
     Member:
       type: object
+      required:
+      - id
+      - fullName
+      - division
+      - createdAt
+      - updatedAt
+      - status
       properties:
-        id: { type: integer }
-        fullName: { type: string }
-        division: { $ref: '#/components/schemas/Division' }
-        status: { $ref: '#/components/schemas/MemberStatus' }
-        createdAt: { type: string, format: date-time }
-        updatedAt: { type: string, format: date-time }
-
-    PaginatedMembers:
+        id:
+          type: integer
+          minimum: 1
+          maximum: 2147483647
+        fullName:
+          type: string
+        division:
+          $ref: '#/components/schemas/Division'
+        createdAt:
+          type: string
+          format: date-time
+        updatedAt:
+          type: string
+          format: date-time
+        status:
+          $ref: '#/components/schemas/MemberStatus'
+      example:
+        id: 1
+        fullName: Anggota Demo
+        division: FOTOGRAFI
+        createdAt: '2026-12-24T10:00:00.000Z'
+        updatedAt: '2026-12-24T10:00:00.000Z'
+        status: AKAN_BERTUGAS
+    AccountCreateInput:
+      type: object
+      required:
+      - memberId
+      - username
+      - email
+      - password
+      properties:
+        memberId:
+          type: integer
+          minimum: 1
+          description: Validator memakai coercion; kirim integer JSON yang valid pada Prisma Int.
+        username:
+          type: string
+          minLength: 3
+          maxLength: 50
+          description: Di-trim.
+        email:
+          type: string
+          format: email
+          maxLength: 191
+        password:
+          type: string
+          minLength: 8
+          maxLength: 72
+          format: password
+          writeOnly: true
+          description: Validator saat ini membatasi panjang string 72; gunakan maksimal 72 byte UTF-8 agar aman
+            untuk bcrypt.
+      additionalProperties: false
+      example:
+        memberId: 1
+        username: anggota.demo
+        email: anggota@example.test
+        password: <password-demo>
+    AccountUpdateInput:
       type: object
       properties:
-        items:
-          type: array
-          items: { $ref: '#/components/schemas/Member' }
-        pagination: { $ref: '#/components/schemas/Pagination' }
-
+        isActive:
+          type: boolean
+        newPassword:
+          type: string
+          minLength: 8
+          maxLength: 72
+          format: password
+          writeOnly: true
+          description: Validator saat ini membatasi panjang string 72; gunakan maksimal 72 byte UTF-8 agar aman
+            untuk bcrypt.
+      additionalProperties: false
+      minProperties: 1
+      example:
+        isActive: true
     Account:
       type: object
+      required:
+      - id
+      - username
+      - email
+      - role
+      - isActive
+      - memberId
+      - createdAt
+      - updatedAt
+      - member
       properties:
-        id: { type: integer }
-        username: { type: string }
-        email: { type: string }
-        role: { $ref: '#/components/schemas/Role' }
-        isActive: { type: boolean }
-        memberId: { type: integer, nullable: true }
+        id:
+          type: integer
+          minimum: 1
+          maximum: 2147483647
+        username:
+          type: string
+        email:
+          type: string
+          format: email
+        role:
+          $ref: '#/components/schemas/Role'
+        isActive:
+          type: boolean
+        memberId:
+          type: integer
+          minimum: 1
+          maximum: 2147483647
+          nullable: true
+        createdAt:
+          type: string
+          format: date-time
+        updatedAt:
+          type: string
+          format: date-time
         member:
           type: object
+          required:
+          - id
+          - fullName
+          - division
+          properties:
+            id:
+              type: integer
+              minimum: 1
+              maximum: 2147483647
+            fullName:
+              type: string
+            division:
+              $ref: '#/components/schemas/Division'
           nullable: true
-          allOf:
-            - $ref: '#/components/schemas/Member'
-        createdAt: { type: string, format: date-time }
-        updatedAt: { type: string, format: date-time }
-
-    PaginatedAccounts:
+      example:
+        id: 2
+        username: anggota.demo
+        email: anggota@example.test
+        role: ANGGOTA
+        isActive: true
+        memberId: 1
+        member:
+          id: 1
+          fullName: Anggota Demo
+          division: FOTOGRAFI
+        createdAt: '2026-12-24T10:00:00.000Z'
+        updatedAt: '2026-12-24T10:00:00.000Z'
+    AccountListItem:
       type: object
+      required:
+      - id
+      - username
+      - email
+      - role
+      - isActive
+      - memberId
+      - createdAt
+      - updatedAt
+      - member
       properties:
-        items:
-          type: array
-          items: { $ref: '#/components/schemas/Account' }
-        pagination: { $ref: '#/components/schemas/Pagination' }
-
+        id:
+          type: integer
+          minimum: 1
+          maximum: 2147483647
+        username:
+          type: string
+        email:
+          type: string
+          format: email
+        role:
+          $ref: '#/components/schemas/Role'
+        isActive:
+          type: boolean
+        memberId:
+          type: integer
+          minimum: 1
+          maximum: 2147483647
+          nullable: true
+        createdAt:
+          type: string
+          format: date-time
+        updatedAt:
+          type: string
+          format: date-time
+        member:
+          type: object
+          required:
+          - id
+          - fullName
+          - division
+          - createdAt
+          - updatedAt
+          - status
+          - hasActiveAccount
+          - upcomingAssignmentsCount
+          properties:
+            id:
+              type: integer
+              minimum: 1
+              maximum: 2147483647
+            fullName:
+              type: string
+            division:
+              $ref: '#/components/schemas/Division'
+            createdAt:
+              type: string
+              format: date-time
+            updatedAt:
+              type: string
+              format: date-time
+            status:
+              $ref: '#/components/schemas/MemberStatus'
+            hasActiveAccount:
+              type: boolean
+            upcomingAssignmentsCount:
+              type: integer
+              minimum: 0
+          nullable: true
+      description: Rancangan response daftar setelah ketidaksesuaian select member.phone diperbaiki; belum tervalidasi
+        runtime. Akun tanpa member memiliki member null.
     Service:
       type: object
+      required:
+      - id
+      - name
       properties:
-        id: { type: integer }
-        name: { type: string }
-
+        id:
+          type: integer
+          minimum: 1
+          maximum: 2147483647
+        name:
+          $ref: '#/components/schemas/Division'
+    EventSummary:
+      type: object
+      required:
+      - id
+      - name
+      - startTime
+      - endTime
+      properties:
+        id:
+          type: integer
+          minimum: 1
+          maximum: 2147483647
+        name:
+          type: string
+        startTime:
+          type: string
+          format: date-time
+        endTime:
+          type: string
+          format: date-time
     EventInput:
       type: object
-      required: [name, startTime, endTime, serviceIds]
-      additionalProperties: false
+      required:
+      - name
+      - startTime
+      - endTime
+      - serviceIds
       properties:
-        name: { type: string, minLength: 1, maxLength: 191 }
-        description: { type: string, nullable: true }
-        startTime: { type: string, format: date-time, description: ISO 8601 dengan offset waktu. }
-        endTime: { type: string, format: date-time, description: ISO 8601 dengan offset waktu. }
+        name:
+          type: string
+          minLength: 1
+          maxLength: 191
+        description:
+          type: string
+          maxLength: 65535
+          nullable: true
+          description: Di-trim; maksimal 65.535 byte UTF-8 dan 65.535 karakter menurut validator.
+        startTime:
+          type: string
+          format: date-time
+          description: ISO 8601 dengan offset waktu.
+        endTime:
+          type: string
+          format: date-time
+          description: ISO 8601; harus lebih akhir daripada startTime.
         serviceIds:
           type: array
           minItems: 1
           uniqueItems: true
-          items: { type: integer, minimum: 1 }
-
+          items:
+            type: integer
+            minimum: 1
+            maximum: 2147483647
+      additionalProperties: false
+      example:
+        name: Dokumentasi Seminar
+        description: null
+        startTime: '2026-12-25T08:00:00+07:00'
+        endTime: '2026-12-25T10:00:00+07:00'
+        serviceIds:
+        - 1
+    EventUpdate:
+      type: object
+      required:
+      - name
+      - description
+      - startTime
+      - endTime
+      - serviceIds
+      properties:
+        name:
+          type: string
+          minLength: 1
+          maxLength: 191
+        description:
+          type: string
+          maxLength: 65535
+          nullable: true
+          description: Di-trim; maksimal 65.535 byte UTF-8 dan 65.535 karakter menurut validator.
+        startTime:
+          type: string
+          format: date-time
+          description: ISO 8601 dengan offset waktu.
+        endTime:
+          type: string
+          format: date-time
+          description: ISO 8601; harus lebih akhir daripada startTime.
+        serviceIds:
+          type: array
+          minItems: 1
+          uniqueItems: true
+          items:
+            type: integer
+            minimum: 1
+            maximum: 2147483647
+      additionalProperties: false
+      description: PUT penuh; description wajib dikirim, boleh null.
+      example:
+        name: Dokumentasi Seminar
+        description: null
+        startTime: '2026-12-25T08:00:00+07:00'
+        endTime: '2026-12-25T10:00:00+07:00'
+        serviceIds:
+        - 1
     Event:
       type: object
+      required:
+      - id
+      - name
+      - startTime
+      - endTime
+      - description
+      - services
+      - createdAt
+      - updatedAt
       properties:
-        id: { type: integer }
-        name: { type: string }
-        description: { type: string, nullable: true }
-        startTime: { type: string, format: date-time }
-        endTime: { type: string, format: date-time }
+        id:
+          type: integer
+          minimum: 1
+          maximum: 2147483647
+        name:
+          type: string
+        startTime:
+          type: string
+          format: date-time
+        endTime:
+          type: string
+          format: date-time
+        description:
+          type: string
+          nullable: true
         services:
           type: array
-          items: { $ref: '#/components/schemas/Service' }
-        createdAt: { type: string, format: date-time }
-        updatedAt: { type: string, format: date-time }
-
-    PaginatedEvents:
-      type: object
-      properties:
-        items:
-          type: array
-          items: { $ref: '#/components/schemas/Event' }
-        pagination: { $ref: '#/components/schemas/Pagination' }
-
+          items:
+            $ref: '#/components/schemas/Service'
+        createdAt:
+          type: string
+          format: date-time
+        updatedAt:
+          type: string
+          format: date-time
+      example:
+        id: 2
+        name: Dokumentasi Seminar
+        startTime: '2026-12-25T01:00:00.000Z'
+        endTime: '2026-12-25T03:00:00.000Z'
+        description: null
+        services:
+        - id: 1
+          name: FOTOGRAFI
+        createdAt: '2026-12-24T10:00:00.000Z'
+        updatedAt: '2026-12-24T10:00:00.000Z'
     EventTaskInput:
       type: object
-      required: [eventId, serviceId, requiredMemberCount]
-      additionalProperties: false
+      required:
+      - eventId
+      - serviceId
+      - requiredMemberCount
       properties:
-        eventId: { type: integer, minimum: 1 }
-        serviceId: { type: integer, minimum: 1 }
-        requiredMemberCount: { type: integer, minimum: 1 }
-        roleNote: { type: string, maxLength: 255, nullable: true }
-
+        eventId:
+          type: integer
+          minimum: 1
+          maximum: 2147483647
+        serviceId:
+          type: integer
+          minimum: 1
+          maximum: 2147483647
+        requiredMemberCount:
+          type: integer
+          minimum: 1
+          maximum: 2147483647
+        roleNote:
+          type: string
+          maxLength: 255
+          nullable: true
+      additionalProperties: false
+      example:
+        eventId: 2
+        serviceId: 1
+        requiredMemberCount: 2
+        roleNote: null
     EventTaskUpdate:
       type: object
-      minProperties: 1
-      additionalProperties: false
       properties:
-        serviceId: { type: integer, minimum: 1 }
-        requiredMemberCount: { type: integer, minimum: 1 }
-        roleNote: { type: string, maxLength: 255, nullable: true }
-
+        serviceId:
+          type: integer
+          minimum: 1
+          maximum: 2147483647
+        requiredMemberCount:
+          type: integer
+          minimum: 1
+          maximum: 2147483647
+        roleNote:
+          type: string
+          maxLength: 255
+          nullable: true
+      additionalProperties: false
+      minProperties: 1
+      description: PUT parsial sesuai validator; eventId, status, dan staffingDeadline tidak dapat dikirim.
+      example:
+        requiredMemberCount: 3
     EventTask:
       type: object
+      required:
+      - id
+      - eventId
+      - serviceId
+      - requiredMemberCount
+      - roleNote
+      - staffingDeadline
+      - status
+      - service
+      - event
+      - createdAt
+      - updatedAt
       properties:
-        id: { type: integer }
-        eventId: { type: integer }
-        serviceId: { type: integer }
-        requiredMemberCount: { type: integer }
-        roleNote: { type: string, nullable: true }
-        status: { type: string }
+        id:
+          type: integer
+          minimum: 1
+          maximum: 2147483647
+        eventId:
+          type: integer
+          minimum: 1
+          maximum: 2147483647
+        serviceId:
+          type: integer
+          minimum: 1
+          maximum: 2147483647
+        requiredMemberCount:
+          type: integer
+          minimum: 1
+          maximum: 2147483647
+        roleNote:
+          type: string
+          nullable: true
+        staffingDeadline:
+          type: string
+          format: date-time
+          nullable: true
+        status:
+          $ref: '#/components/schemas/EventTaskStatus'
         service:
           $ref: '#/components/schemas/Service'
         event:
-          type: object
-          properties:
-            id: { type: integer }
-            name: { type: string }
-            startTime: { type: string, format: date-time }
-            endTime: { type: string, format: date-time }
-        createdAt: { type: string, format: date-time }
-        updatedAt: { type: string, format: date-time }
-
-    PaginatedEventTasks:
-      type: object
-      properties:
-        items:
-          type: array
-          items: { $ref: '#/components/schemas/EventTask' }
-        pagination: { $ref: '#/components/schemas/Pagination' }
-
+          $ref: '#/components/schemas/EventSummary'
+        createdAt:
+          type: string
+          format: date-time
+        updatedAt:
+          type: string
+          format: date-time
+      example:
+        id: 1
+        eventId: 2
+        serviceId: 1
+        requiredMemberCount: 2
+        roleNote: null
+        staffingDeadline: null
+        status: BELUM_DIMULAI
+        service:
+          id: 1
+          name: FOTOGRAFI
+        event:
+          id: 2
+          name: Dokumentasi Seminar
+          startTime: '2026-12-25T01:00:00.000Z'
+          endTime: '2026-12-25T03:00:00.000Z'
+        createdAt: '2026-12-24T10:00:00.000Z'
+        updatedAt: '2026-12-24T10:00:00.000Z'
     AssignmentInput:
       type: object
-      required: [memberId, eventId]
-      additionalProperties: false
+      required:
+      - memberId
+      - eventId
       properties:
-        memberId: { type: integer, minimum: 1 }
-        eventId: { type: integer, minimum: 1 }
-
+        memberId:
+          type: integer
+          minimum: 1
+          maximum: 2147483647
+        eventId:
+          type: integer
+          minimum: 1
+          maximum: 2147483647
+      additionalProperties: false
+      description: Penugasan sederhana. eventTaskId, status, rejectionReason dan confirmationDeadline bukan input
+        API ini.
+      example:
+        memberId: 1
+        eventId: 2
     Assignment:
       type: object
+      required:
+      - id
+      - memberId
+      - eventId
+      - createdAt
+      - updatedAt
+      - member
+      - event
       properties:
-        id: { type: integer }
-        memberId: { type: integer }
-        eventId: { type: integer }
-        createdAt: { type: string, format: date-time }
-        updatedAt: { type: string, format: date-time }
+        id:
+          type: integer
+          minimum: 1
+          maximum: 2147483647
+        memberId:
+          type: integer
+          minimum: 1
+          maximum: 2147483647
+        eventId:
+          type: integer
+          minimum: 1
+          maximum: 2147483647
+        createdAt:
+          type: string
+          format: date-time
+        updatedAt:
+          type: string
+          format: date-time
         member:
-          type: object
-          properties:
-            id: { type: integer }
-            fullName: { type: string }
-            division: { $ref: '#/components/schemas/Division' }
+          $ref: '#/components/schemas/MemberSummary'
         event:
-          type: object
-          properties:
-            id: { type: integer }
-            name: { type: string }
-            startTime: { type: string, format: date-time }
-            endTime: { type: string, format: date-time }
-
-    PaginatedAssignments:
-      type: object
-      properties:
-        items:
-          type: array
-          items: { $ref: '#/components/schemas/Assignment' }
-        pagination: { $ref: '#/components/schemas/Pagination' }
-
+          $ref: '#/components/schemas/EventSummary'
+      example:
+        id: 1
+        memberId: 1
+        eventId: 2
+        createdAt: '2026-12-24T10:00:00.000Z'
+        updatedAt: '2026-12-24T10:00:00.000Z'
+        member:
+          id: 1
+          fullName: Anggota Demo
+          division: FOTOGRAFI
+        event:
+          id: 2
+          name: Dokumentasi Seminar
+          startTime: '2026-12-25T01:00:00.000Z'
+          endTime: '2026-12-25T03:00:00.000Z'
     EquipmentInput:
       type: object
-      required: [name, totalQuantity]
-      additionalProperties: false
+      required:
+      - name
+      - totalQuantity
       properties:
-        name: { type: string, minLength: 1, maxLength: 150 }
-        description: { type: string, nullable: true }
-        totalQuantity: { type: integer, minimum: 1 }
-
+        name:
+          type: string
+          minLength: 1
+          maxLength: 150
+        description:
+          type: string
+          maxLength: 65535
+          nullable: true
+          description: Di-trim; maksimal 65.535 byte UTF-8 dan 65.535 karakter menurut validator.
+        totalQuantity:
+          type: integer
+          minimum: 1
+          maximum: 2147483647
+      additionalProperties: false
+      example:
+        name: Kamera Demo
+        description: null
+        totalQuantity: 5
+    EquipmentSummary:
+      type: object
+      required:
+      - id
+      - name
+      - description
+      - totalQuantity
+      properties:
+        id:
+          type: integer
+          minimum: 1
+          maximum: 2147483647
+        name:
+          type: string
+        description:
+          type: string
+          nullable: true
+        totalQuantity:
+          type: integer
+          minimum: 1
+          maximum: 2147483647
     Equipment:
       type: object
+      required:
+      - id
+      - name
+      - description
+      - totalQuantity
+      - createdAt
+      - updatedAt
       properties:
-        id: { type: integer }
-        name: { type: string }
-        description: { type: string, nullable: true }
-        totalQuantity: { type: integer }
-        createdAt: { type: string, format: date-time }
-        updatedAt: { type: string, format: date-time }
-
-    PaginatedEquipment:
+        id:
+          type: integer
+          minimum: 1
+          maximum: 2147483647
+        name:
+          type: string
+        description:
+          type: string
+          nullable: true
+        totalQuantity:
+          type: integer
+          minimum: 1
+          maximum: 2147483647
+        createdAt:
+          type: string
+          format: date-time
+        updatedAt:
+          type: string
+          format: date-time
+      example:
+        id: 3
+        name: Kamera Demo
+        description: null
+        totalQuantity: 5
+        createdAt: '2026-12-24T10:00:00.000Z'
+        updatedAt: '2026-12-24T10:00:00.000Z'
+    EventEquipmentInput:
       type: object
+      required:
+      - equipmentId
+      - quantity
+      properties:
+        equipmentId:
+          type: integer
+          minimum: 1
+          maximum: 2147483647
+        quantity:
+          type: integer
+          minimum: 1
+          maximum: 2147483647
+      additionalProperties: false
+      example:
+        equipmentId: 3
+        quantity: 2
+    EventEquipment:
+      type: object
+      required:
+      - eventId
+      - equipmentId
+      - quantity
+      - createdAt
+      - equipment
+      properties:
+        eventId:
+          type: integer
+          minimum: 1
+          maximum: 2147483647
+        equipmentId:
+          type: integer
+          minimum: 1
+          maximum: 2147483647
+        quantity:
+          type: integer
+          minimum: 1
+          maximum: 2147483647
+        createdAt:
+          type: string
+          format: date-time
+        equipment:
+          $ref: '#/components/schemas/EquipmentSummary'
+      example:
+        eventId: 2
+        equipmentId: 3
+        quantity: 2
+        createdAt: '2026-12-24T10:00:00.000Z'
+        equipment:
+          id: 3
+          name: Kamera Demo
+          description: null
+          totalQuantity: 5
+    ServiceList:
+      type: object
+      required:
+      - items
       properties:
         items:
           type: array
-          items: { $ref: '#/components/schemas/Equipment' }
-        pagination: { $ref: '#/components/schemas/Pagination' }
-
-    EventEquipment:
+          items:
+            $ref: '#/components/schemas/Service'
+      example:
+        items:
+        - id: 1
+          name: FOTOGRAFI
+    EventEquipmentList:
       type: object
+      required:
+      - items
       properties:
-        eventId: { type: integer }
-        equipmentId: { type: integer }
-        quantity: { type: integer }
-        createdAt: { type: string, format: date-time }
-        equipment:
+        items:
+          type: array
+          items:
+            $ref: '#/components/schemas/EventEquipment'
+      example:
+        items:
+        - eventId: 2
+          equipmentId: 3
+          quantity: 2
+          createdAt: '2026-12-24T10:00:00.000Z'
+          equipment:
+            id: 3
+            name: Kamera Demo
+            description: null
+            totalQuantity: 5
+    PaginatedMembers:
+      type: object
+      required:
+      - items
+      - pagination
+      properties:
+        items:
+          type: array
+          items:
+            $ref: '#/components/schemas/Member'
+        pagination:
+          $ref: '#/components/schemas/Pagination'
+      example:
+        items:
+        - id: 1
+          fullName: Anggota Demo
+          division: FOTOGRAFI
+          createdAt: '2026-12-24T10:00:00.000Z'
+          updatedAt: '2026-12-24T10:00:00.000Z'
+          status: AKAN_BERTUGAS
+        pagination:
+          page: 1
+          limit: 20
+          total: 1
+          totalPages: 1
+    PaginatedAccounts:
+      type: object
+      required:
+      - items
+      - pagination
+      properties:
+        items:
+          type: array
+          items:
+            $ref: '#/components/schemas/AccountListItem'
+        pagination:
+          $ref: '#/components/schemas/Pagination'
+      example:
+        items:
+        - id: 2
+          username: anggota.demo
+          email: anggota@example.test
+          role: ANGGOTA
+          isActive: true
+          memberId: 1
+          member:
+            id: 1
+            fullName: Anggota Demo
+            division: FOTOGRAFI
+            createdAt: '2026-12-24T10:00:00.000Z'
+            updatedAt: '2026-12-24T10:00:00.000Z'
+            status: AKAN_BERTUGAS
+            hasActiveAccount: true
+            upcomingAssignmentsCount: 1
+          createdAt: '2026-12-24T10:00:00.000Z'
+          updatedAt: '2026-12-24T10:00:00.000Z'
+        pagination:
+          page: 1
+          limit: 20
+          total: 1
+          totalPages: 1
+    PaginatedEvents:
+      type: object
+      required:
+      - items
+      - pagination
+      properties:
+        items:
+          type: array
+          items:
+            $ref: '#/components/schemas/Event'
+        pagination:
+          $ref: '#/components/schemas/Pagination'
+      example:
+        items:
+        - id: 2
+          name: Dokumentasi Seminar
+          startTime: '2026-12-25T01:00:00.000Z'
+          endTime: '2026-12-25T03:00:00.000Z'
+          description: null
+          services:
+          - id: 1
+            name: FOTOGRAFI
+          createdAt: '2026-12-24T10:00:00.000Z'
+          updatedAt: '2026-12-24T10:00:00.000Z'
+        pagination:
+          page: 1
+          limit: 20
+          total: 1
+          totalPages: 1
+    PaginatedEventTasks:
+      type: object
+      required:
+      - items
+      - pagination
+      properties:
+        items:
+          type: array
+          items:
+            $ref: '#/components/schemas/EventTask'
+        pagination:
+          $ref: '#/components/schemas/Pagination'
+      example:
+        items:
+        - id: 1
+          eventId: 2
+          serviceId: 1
+          requiredMemberCount: 2
+          roleNote: null
+          staffingDeadline: null
+          status: BELUM_DIMULAI
+          service:
+            id: 1
+            name: FOTOGRAFI
+          event:
+            id: 2
+            name: Dokumentasi Seminar
+            startTime: '2026-12-25T01:00:00.000Z'
+            endTime: '2026-12-25T03:00:00.000Z'
+          createdAt: '2026-12-24T10:00:00.000Z'
+          updatedAt: '2026-12-24T10:00:00.000Z'
+        pagination:
+          page: 1
+          limit: 20
+          total: 1
+          totalPages: 1
+    PaginatedAssignments:
+      type: object
+      required:
+      - items
+      - pagination
+      properties:
+        items:
+          type: array
+          items:
+            $ref: '#/components/schemas/Assignment'
+        pagination:
+          $ref: '#/components/schemas/Pagination'
+      example:
+        items:
+        - id: 1
+          memberId: 1
+          eventId: 2
+          createdAt: '2026-12-24T10:00:00.000Z'
+          updatedAt: '2026-12-24T10:00:00.000Z'
+          member:
+            id: 1
+            fullName: Anggota Demo
+            division: FOTOGRAFI
+          event:
+            id: 2
+            name: Dokumentasi Seminar
+            startTime: '2026-12-25T01:00:00.000Z'
+            endTime: '2026-12-25T03:00:00.000Z'
+        pagination:
+          page: 1
+          limit: 20
+          total: 1
+          totalPages: 1
+    PaginatedEquipment:
+      type: object
+      required:
+      - items
+      - pagination
+      properties:
+        items:
+          type: array
+          items:
+            $ref: '#/components/schemas/Equipment'
+        pagination:
+          $ref: '#/components/schemas/Pagination'
+      example:
+        items:
+        - id: 3
+          name: Kamera Demo
+          description: null
+          totalQuantity: 5
+          createdAt: '2026-12-24T10:00:00.000Z'
+          updatedAt: '2026-12-24T10:00:00.000Z'
+        pagination:
+          page: 1
+          limit: 20
+          total: 1
+          totalPages: 1
+    TaskStaffing:
+      type: object
+      required:
+      - id
+      - eventId
+      - serviceId
+      - requiredMemberCount
+      - roleNote
+      - staffingDeadline
+      - status
+      - service
+      - event
+      - createdAt
+      - updatedAt
+      - staffingStatus
+      - acceptedCount
+      - pendingCount
+      - rejectedCount
+      - shortageCount
+      properties:
+        id:
+          type: integer
+          minimum: 1
+          maximum: 2147483647
+        eventId:
+          type: integer
+          minimum: 1
+          maximum: 2147483647
+        serviceId:
+          type: integer
+          minimum: 1
+          maximum: 2147483647
+        requiredMemberCount:
+          type: integer
+          minimum: 1
+          maximum: 2147483647
+        roleNote:
+          type: string
+          nullable: true
+        staffingDeadline:
+          type: string
+          format: date-time
+          nullable: true
+        status:
+          $ref: '#/components/schemas/EventTaskStatus'
+        service:
+          $ref: '#/components/schemas/Service'
+        event:
+          $ref: '#/components/schemas/EventSummary'
+        createdAt:
+          type: string
+          format: date-time
+        updatedAt:
+          type: string
+          format: date-time
+        staffingStatus:
+          $ref: '#/components/schemas/StaffingStatus'
+        acceptedCount:
+          type: integer
+          minimum: 0
+        pendingCount:
+          type: integer
+          minimum: 0
+        rejectedCount:
+          type: integer
+          minimum: 0
+        shortageCount:
+          type: integer
+          minimum: 0
+    LowStockEquipment:
+      type: object
+      required:
+      - id
+      - name
+      - description
+      - totalQuantity
+      - peakAllocated
+      - availableQuantity
+      properties:
+        id:
+          type: integer
+          minimum: 1
+          maximum: 2147483647
+        name:
+          type: string
+        description:
+          type: string
+          nullable: true
+        totalQuantity:
+          type: integer
+          minimum: 1
+          maximum: 2147483647
+        peakAllocated:
+          type: integer
+          minimum: 0
+        availableQuantity:
+          type: integer
+          minimum: 0
+    MembersByStatus:
+      type: object
+      required:
+      - BERTUGAS
+      - AKAN_BERTUGAS
+      - KOSONG
+      properties:
+        BERTUGAS:
+          type: integer
+          minimum: 0
+        AKAN_BERTUGAS:
+          type: integer
+          minimum: 0
+        KOSONG:
+          type: integer
+          minimum: 0
+    AdminDashboard:
+      type: object
+      required:
+      - upcomingEventsCount
+      - activeAssignmentsCount
+      - pendingConfirmationsCount
+      - rejectedAssignmentsCount
+      - tasksNeedingReplacementCount
+      - tasksUnassignedCount
+      - tasksUnderstaffedCount
+      - overdueStaffingCount
+      - tasksNeedingReplacement
+      - membersByStatus
+      - lowStockEquipment
+      properties:
+        upcomingEventsCount:
+          type: integer
+          minimum: 0
+          description: Jumlah event dengan endTime > sekarang (termasuk berlangsung).
+        activeAssignmentsCount:
+          type: integer
+          minimum: 0
+          description: Jumlah berdasarkan status workflow, bukan jadwal. Jangan tampilkan sebagai jumlah tugas aktif
+            P0.
+        pendingConfirmationsCount:
+          type: integer
+          minimum: 0
+          description: Metrik P1; tidak ditampilkan sebagai kewajiban konfirmasi.
+        rejectedAssignmentsCount:
+          type: integer
+          minimum: 0
+          description: Metrik P1.
+        tasksNeedingReplacementCount:
+          type: integer
+          minimum: 0
+          description: Metrik P1.
+        tasksUnassignedCount:
+          type: integer
+          minimum: 0
+          description: Metrik P1.
+        tasksUnderstaffedCount:
+          type: integer
+          minimum: 0
+          description: Metrik P1.
+        overdueStaffingCount:
+          type: integer
+          minimum: 0
+          description: Metrik P1.
+        tasksNeedingReplacement:
+          type: array
+          items:
+            $ref: '#/components/schemas/TaskStaffing'
+          maxItems: 10
+          description: Metrik P1.
+        membersByStatus:
+          $ref: '#/components/schemas/MembersByStatus'
+        lowStockEquipment:
+          type: array
+          items:
+            $ref: '#/components/schemas/LowStockEquipment'
+          description: Stok tersedia berdasarkan peak penggunaan event yang belum selesai; bukan jaminan kuantitas
+            pada jadwal tertentu. Tampilkan sebagai indikasi saja.
+      example:
+        upcomingEventsCount: 1
+        activeAssignmentsCount: 1
+        pendingConfirmationsCount: 1
+        rejectedAssignmentsCount: 0
+        tasksNeedingReplacementCount: 0
+        tasksUnassignedCount: 0
+        tasksUnderstaffedCount: 0
+        overdueStaffingCount: 0
+        tasksNeedingReplacement: []
+        membersByStatus:
+          BERTUGAS: 0
+          AKAN_BERTUGAS: 1
+          KOSONG: 0
+        lowStockEquipment: []
+    MemberDashboardAssignment:
+      type: object
+      required:
+      - id
+      - eventId
+      - eventTaskId
+      - memberId
+      - status
+      - rejectionReason
+      - confirmationDeadline
+      - createdAt
+      - updatedAt
+      - event
+      - eventTask
+      properties:
+        id:
+          type: integer
+          minimum: 1
+          maximum: 2147483647
+        eventId:
+          type: integer
+          minimum: 1
+          maximum: 2147483647
+        eventTaskId:
+          type: integer
+          minimum: 1
+          maximum: 2147483647
+          nullable: true
+        memberId:
+          type: integer
+          minimum: 1
+          maximum: 2147483647
+        status:
+          $ref: '#/components/schemas/AssignmentStatus'
+        rejectionReason:
+          type: string
+          nullable: true
+        confirmationDeadline:
+          type: string
+          format: date-time
+          nullable: true
+        createdAt:
+          type: string
+          format: date-time
+        updatedAt:
+          type: string
+          format: date-time
+        event:
+          $ref: '#/components/schemas/EventSummary'
+        eventTask:
           type: object
+          required:
+          - id
+          - roleNote
+          - status
+          - service
           properties:
-            id: { type: integer }
-            name: { type: string }
-            description: { type: string, nullable: true }
-            totalQuantity: { type: integer }
+            id:
+              type: integer
+              minimum: 1
+              maximum: 2147483647
+            roleNote:
+              type: string
+              nullable: true
+            status:
+              $ref: '#/components/schemas/EventTaskStatus'
+            service:
+              $ref: '#/components/schemas/Service'
+          nullable: true
+    MemberDashboard:
+      type: object
+      required:
+      - upcomingAssignments
+      - pendingConfirmations
+      - activeAssignments
+      - recentNotifications
+      - unreadCount
+      properties:
+        upcomingAssignments:
+          type: array
+          items:
+            $ref: '#/components/schemas/MemberDashboardAssignment'
+          description: Penugasan pribadi nonterminal dengan event.endTime > sekarang. Termasuk yang sedang berlangsung;
+            P0 gunakan daftar ini dan jadwal.
+        pendingConfirmations:
+          type: array
+          items:
+            $ref: '#/components/schemas/MemberDashboardAssignment'
+          description: Metrik P1; jangan tampilkan tombol konfirmasi.
+        activeAssignments:
+          type: array
+          items:
+            $ref: '#/components/schemas/MemberDashboardAssignment'
+          description: Status DITERIMA atau BERJALAN tanpa filter interval; bukan daftar tugas aktif berdasarkan
+            jadwal P0.
+        recentNotifications:
+          type: array
+          maxItems: 0
+          items:
+            type: object
+          description: Fallback kosong; tidak ada modul notifikasi.
+        unreadCount:
+          type: integer
+          enum:
+          - 0
+          description: Fallback selalu 0; tidak ada modul notifikasi.
+      example:
+        upcomingAssignments:
+        - id: 1
+          eventId: 2
+          eventTaskId: null
+          memberId: 1
+          status: MENUNGGU_KONFIRMASI
+          rejectionReason: null
+          confirmationDeadline: null
+          createdAt: '2026-12-24T10:00:00.000Z'
+          updatedAt: '2026-12-24T10:00:00.000Z'
+          event:
+            id: 2
+            name: Dokumentasi Seminar
+            startTime: '2026-12-25T01:00:00.000Z'
+            endTime: '2026-12-25T03:00:00.000Z'
+          eventTask: null
+        pendingConfirmations:
+        - id: 1
+          eventId: 2
+          eventTaskId: null
+          memberId: 1
+          status: MENUNGGU_KONFIRMASI
+          rejectionReason: null
+          confirmationDeadline: null
+          createdAt: '2026-12-24T10:00:00.000Z'
+          updatedAt: '2026-12-24T10:00:00.000Z'
+          event:
+            id: 2
+            name: Dokumentasi Seminar
+            startTime: '2026-12-25T01:00:00.000Z'
+            endTime: '2026-12-25T03:00:00.000Z'
+          eventTask: null
+        activeAssignments: []
+        recentNotifications: []
+        unreadCount: 0
