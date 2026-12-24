@@ -1,0 +1,258 @@
+# API Status — SIMDOK
+
+| Informasi | Keterangan |
+| --- | --- |
+| Versi dokumen | 1.0 |
+| Tanggal | 24 Desember 2026 |
+| Baseline | main pada commit `e1d52e8ca637e092233f433be80f5277fd8503fa` |
+| Kontrak | [OpenAPI 3.2.0](openapi.yaml) (format OpenAPI 3.0.3) |
+| Ruang lingkup | [PRD v1.1](../planning/PRD.md) — penugasan sederhana |
+| Hasil verifikasi | Audit statis; belum ada verifikasi runtime pada sesi audit ini |
+
+Dokumen ini menjadi daftar kerja bersama backend dan frontend. OpenAPI mendefinisikan bentuk request/response, sedangkan API Status menunjukkan status integrasi dan pengujian yang masih diperlukan. Status di bawah disalin dari atribut x-status-integrasi pada OpenAPI versi 3.2.0 yang telah di-merge; perubahan status berikutnya harus disinkronkan di kedua dokumen.
+
+## 1. Ringkasan
+
+| Status | Jumlah | Makna dan tindakan frontend |
+| --- | ---: | --- |
+| kandidat | 21 | Kontrak cocok dengan audit statis. Siapkan UI, mock sesuai kontrak, uji API lokal sebelum mengaktifkan integrasi nyata. |
+| perlu-review-akses | 8 | Route ada, tetapi pembatasan akses/objek perlu ditinjau. Gunakan mock atau data uji lokal untuk pengembangan ADMIN; jangan rilis sebelum server aman. |
+| terblokir | 3 | Masalah implementasi atau kepemilikan data. Gunakan mock sementara untuk UI ADMIN; jangan gunakan endpoint terblokir dalam demo final. |
+| terbatas | 2 | Response ada, tetapi UI P0 hanya memakai field yang selaras dengan penugasan sederhana. |
+| di-luar-p0 | 5 | Pekerjaan P1; tidak dibutuhkan frontend UAS. |
+| **Total** | **39** | **34 operasi P0, 5 operasi P1.** |
+
+**Belum ada status lulus runtime yang ditetapkan oleh audit ini.** Kandidat bukan sinonim siap produksi. Pengujian yang terdapat di repository adalah bahan verifikasi, bukan bukti test sudah dijalankan pada baseline ini.
+
+### Akses dan URL
+
+- Base URL lokal: `http://localhost:3000/api`. Tabel hanya menuliskan path relatif ke base URL; jangan menggandakan /api.
+- PUBLIK: health dan login. Operasi lain memakai header `Authorization: Bearer <accessToken>`.
+- Role aktual adalah akses yang ditunjukkan middleware pada baseline, bukan keputusan akhir hak akses. Kolom UI P0 adalah penggunaan yang diperbolehkan menurut rancangan frontend PRD.
+- ANGGOTA tidak boleh menggunakan endpoint manajemen global untuk mengambil penugasan/data anggota lain. Dashboard pribadi menggunakan memberId dari sesi.
+- Notasi `{id}`, `{eventId}`, dan `{equipmentId}` merupakan parameter path, bukan query. ID diperoleh dari API; jangan hardcode ID contoh.
+
+## 2. Matriks endpoint
+
+Seluruh 39 operasi berikut bersumber dari OpenAPI saat ini. Detail jenis data, kode error per operasi, request dan example dapat dilihat pada file tersebut.
+
+### 1. Health
+
+| Method | Path | Role aktual | UI P0 | Status | Tindakan / catatan |
+| --- | --- | --- | --- | --- | --- | --- |
+| GET | `/health` | PUBLIK | PUBLIK | kandidat (P0) | Periksa status ok, service simdok-api, timestamp; bukan health database. |
+
+### 2. Auth
+
+| Method | Path | Role aktual | UI P0 | Status | Tindakan / catatan |
+| --- | --- | --- | --- | --- | --- | --- |
+| POST | `/auth/login` | PUBLIK | PUBLIK | kandidat (P0) | Form identifier + password; siapkan admin seed yang benar, cek login akun aktif dan tidak aktif. |
+| GET | `/auth/me` | ADMIN, ANGGOTA | ADMIN, ANGGOTA | kandidat (P0) | Ambil data.user saat login lalu gunakan data dari /me untuk memperbarui profil dan role; tanpa hash password. |
+| PATCH | `/auth/me/password` | ADMIN, ANGGOTA | ADMIN, ANGGOTA | kandidat (P0) | Kirim currentPassword dan newPassword; 401 INVALID_CURRENT_PASSWORD tetap di form. Setelah sukses panggil /me, lalu lanjut dashboard. |
+| POST | `/auth/logout` | ADMIN, ANGGOTA | ADMIN, ANGGOTA | kandidat (P0) | Panggil API untuk mencabut jti; setelah berhasil hapus sesi UI. Uji token lama ditolak. |
+
+### 3. Accounts
+
+| Method | Path | Role aktual | UI P0 | Status | Tindakan / catatan |
+| --- | --- | --- | --- | --- | --- | --- |
+| GET | `/admin/accounts` | ADMIN | ADMIN | terblokir (P0) | MOCK WAJIB sementara. Backend: hapus/selaraskan select member.phone yang tidak ada di schema, verifikasi hasil Prisma nyata. Schema AccountListItem merupakan target setelah perbaikan. |
+| POST | `/admin/accounts` | ADMIN | ADMIN | kandidat (P0) | Kirim memberId, username, email, password; tangani duplikat 409 dan member tidak ditemukan 404. Akun baru wajib ganti password saat login. |
+| PATCH | `/admin/accounts/{id}` | ADMIN | ADMIN | perlu-review-akses (P0) | UI P0 hanya mengelola ANGGOTA. Backend masih dapat memperbarui ID akun ADMIN; batasi/putuskan target yang sah, uji reset dan nonaktif. |
+
+### 4. Members
+
+| Method | Path | Role aktual | UI P0 | Status | Tindakan / catatan |
+| --- | --- | --- | --- | --- | --- | --- |
+| GET | `/members` | ADMIN, ANGGOTA | ADMIN | perlu-review-akses (P0) | Admin: pagination; status ketersediaan dihitung backend. Review aturan baca oleh ANGGOTA. |
+| POST | `/members` | ADMIN | ADMIN | kandidat (P0) | Form fullName dan division; setelah 201 refresh daftar. |
+| GET | `/members/{id}` | ADMIN, ANGGOTA | ADMIN | perlu-review-akses (P0) | Admin: tampilkan data anggota, bukan akses bebas dari akun anggota. Review role baca. |
+| PUT | `/members/{id}` | ADMIN | ADMIN | kandidat (P0) | PUT fullName/division; tangani 404. |
+| DELETE | `/members/{id}` | ADMIN | ADMIN | kandidat (P0) | Dialog konfirmasi; 409 MEMBER_HAS_ASSIGNMENTS; uji juga member dengan akun terkait (FK). |
+
+### 5. Services
+
+| Method | Path | Role aktual | UI P0 | Status | Tindakan / catatan |
+| --- | --- | --- | --- | --- | --- | --- |
+| GET | `/services` | ADMIN, ANGGOTA | ADMIN | kandidat (P0) | Katalog untuk pilihan layanan kegiatan, items tanpa pagination. ANGGOTA tidak memerlukan halaman katalog P0; jangan membuat CRUD katalog. |
+
+### 6. Events
+
+| Method | Path | Role aktual | UI P0 | Status | Tindakan / catatan |
+| --- | --- | --- | --- | --- | --- | --- |
+| GET | `/events` | ADMIN, ANGGOTA | ADMIN | perlu-review-akses (P0) | Admin: pagination dan layanan; review role baca. ANGGOTA mendapatkan kegiatan terkait lewat dashboard pribadi. |
+| POST | `/events` | ADMIN | ADMIN | kandidat (P0) | POST dengan serviceIds, waktu ISO 8601; description boleh tidak dikirim. 404 SERVICE_NOT_FOUND. |
+| GET | `/events/{id}` | ADMIN, ANGGOTA | ADMIN | perlu-review-akses (P0) | Admin: detail kegiatan. Review pembatasan akses data; jangan panggil dari halaman anggota umum. |
+| PUT | `/events/{id}` | ADMIN | ADMIN | kandidat (P0) | PUT penuh; description wajib (boleh null). Ketika masih ada assignment/alokasi, perubahan jadwal bisa 409 EVENT_SCHEDULE_LOCKED. |
+| DELETE | `/events/{id}` | ADMIN | ADMIN | kandidat (P0) | Konfirmasi penghapusan; tangani 409 EVENT_HAS_DEPENDENCIES dan verifikasi FK EventTask. |
+
+### 7. Event Tasks
+
+| Method | Path | Role aktual | UI P0 | Status | Tindakan / catatan |
+| --- | --- | --- | --- | --- | --- | --- |
+| GET | `/event-tasks` | ADMIN, ANGGOTA | — | di-luar-p0 (P1) | Tidak dipakai pada P0; eventId wajib dan pagination. Pertahankan kontrak untuk P1. |
+| POST | `/event-tasks` | ADMIN | — | di-luar-p0 (P1) | Tidak dipakai pada P0; serviceId harus terdaftar di event (422). Jangan jadikan prasyarat penugasan sederhana. |
+| GET | `/event-tasks/{id}` | ADMIN, ANGGOTA | — | di-luar-p0 (P1) | Tidak dipakai pada P0. |
+| PUT | `/event-tasks/{id}` | ADMIN | — | di-luar-p0 (P1) | Tidak dipakai pada P0; PUT parsial minimal satu field, tidak mengubah status/eventId. |
+| DELETE | `/event-tasks/{id}` | ADMIN | — | di-luar-p0 (P1) | Tidak dipakai pada P0; konflik bila masih memiliki assignment. |
+
+### 8. Assignments
+
+| Method | Path | Role aktual | UI P0 | Status | Tindakan / catatan |
+| --- | --- | --- | --- | --- | --- | --- |
+| GET | `/assignments` | ADMIN, ANGGOTA | ADMIN | terblokir (P0) | MOCK WAJIB sementara. Belum ada pembatasan role/kepemilikan pada route umum. UI ADMIN saja; ANGGOTA gunakan /dashboard/me. Perbaikan server wajib. |
+| POST | `/assignments` | ADMIN | ADMIN | kandidat (P0) | Kirim memberId dan eventId; tangani 409 ASSIGNMENT_ALREADY_EXISTS dan ASSIGNMENT_SCHEDULE_CONFLICT. Tidak mengirim status/eventTaskId. |
+| GET | `/assignments/{id}` | ADMIN, ANGGOTA | ADMIN | terblokir (P0) | MOCK WAJIB sementara. Backend harus menutup akses detail terhadap ID milik anggota lain. Tidak digunakan ANGGOTA pada P0. |
+| PUT | `/assignments/{id}` | ADMIN | ADMIN | kandidat (P0) | PUT memberId dan eventId; tangani konflik dan refresh daftar setelah blocker akses selesai. |
+| DELETE | `/assignments/{id}` | ADMIN | ADMIN | kandidat (P0) | Hapus fisik, bukan ubah status DIBATALKAN; uji FK histori dan 404. |
+
+### 9. Equipment
+
+| Method | Path | Role aktual | UI P0 | Status | Tindakan / catatan |
+| --- | --- | --- | --- | --- | --- | --- |
+| GET | `/equipment` | ADMIN, ANGGOTA | ADMIN | perlu-review-akses (P0) | Admin: pagination, totalQuantity bukan stok tersisa pada tanggal tertentu. Review role baca. |
+| POST | `/equipment` | ADMIN | ADMIN | kandidat (P0) | Form name, totalQuantity, description opsional; 409 EQUIPMENT_NAME_ALREADY_EXISTS. |
+| GET | `/equipment/{id}` | ADMIN, ANGGOTA | ADMIN | perlu-review-akses (P0) | Admin: detail master peralatan; review role baca. |
+| PUT | `/equipment/{id}` | ADMIN | ADMIN | kandidat (P0) | PUT name/totalQuantity/description opsional. Tangani 409 EQUIPMENT_QUANTITY_BELOW_ALLOCATED. |
+| DELETE | `/equipment/{id}` | ADMIN | ADMIN | kandidat (P0) | Konfirmasi; 409 EQUIPMENT_HAS_ALLOCATIONS. |
+
+### 10. Event Equipment
+
+| Method | Path | Role aktual | UI P0 | Status | Tindakan / catatan |
+| --- | --- | --- | --- | --- | --- | --- |
+| GET | `/events/{eventId}/equipment` | ADMIN, ANGGOTA | ADMIN | perlu-review-akses (P0) | Admin: tampilkan items tanpa pagination; review role baca. |
+| POST | `/events/{eventId}/equipment` | ADMIN | ADMIN | kandidat (P0) | POST upsert menghasilkan 200; quantity mengganti jumlah sebelumnya. Tangani 409 EQUIPMENT_STOCK_INSUFFICIENT. Jangan hitung stok final di UI. |
+| DELETE | `/events/{eventId}/equipment/{equipmentId}` | ADMIN | ADMIN | kandidat (P0) | DELETE dengan eventId dan equipmentId; refresh daftar alokasi. |
+
+### 11. Dashboard
+
+| Method | Path | Role aktual | UI P0 | Status | Tindakan / catatan |
+| --- | --- | --- | --- | --- | --- | --- |
+| GET | `/dashboard/admin` | ADMIN | ADMIN | terbatas (P0) | Gunakan upcomingEventsCount, membersByStatus, indikasi lowStockEquipment. Jangan tampilkan metrik konfirmasi/personel atau activeAssignmentsCount sebagai hitungan tugas berdasarkan jadwal. |
+| GET | `/dashboard/me` | ANGGOTA | ANGGOTA | terbatas (P0) | Gunakan upcomingAssignments (penugasan nonterminal dengan event.endTime > sekarang), jadwal, detail yang tersedia dalam item. Jangan tampilkan tombol terima/tolak atau notifikasi; jangan gunakan daftar global. |
+
+## 3. Blocker dan pekerjaan prioritas backend
+
+Urutan berikut adalah rekomendasi pengerjaan sebelum demo, bukan daftar perubahan kode yang sudah dilakukan.
+
+| ID | Prioritas | Masalah / cakupan | Kriteria penutupan |
+| --- | --- | --- | --- |
+| BE-01 | P0 | Seed admin tidak menetapkan role ADMIN; default schema ANGGOTA. | Database uji baru setelah migrasi dan seed mempunyai admin yang benar; login memperoleh role ADMIN; tidak mengubah akun lain tanpa verifikasi. |
+| BE-02 | P0 | GET /admin/accounts meminta member.phone yang tidak ada pada schema. | Perbaiki select berdasarkan schema yang disepakati; GET 200 aktual, pagination dan AccountListItem (tanpa phone) sesuai kontrak, tanpa password hash; uji pada Prisma nyata. |
+| BE-03 | P0 | GET /assignments dan GET /assignments/{id} dapat diakses ANGGOTA tanpa pemeriksaan kepemilikan. | Usulan P0: batasi route umum untuk ADMIN, gunakan /dashboard/me untuk ANGGOTA. Setelah keputusan kontrak disepakati, uji dua anggota berbeda, request langsung ke route umum ditolak, dashboard masing-masing hanya memuat penugasan sendiri. |
+| BE-04 | P0 | Tujuh route baca data manajemen dan PATCH akun perlu review akses. | Tetapkan role/objek yang diizinkan per PRD, uji request langsung dari ADMIN dan ANGGOTA. PATCH akun tidak boleh mengubah target ADMIN melalui alur manajemen akun anggota tanpa keputusan eksplisit. |
+| BE-05 | P0 | Metrik dashboard sebagian masih berbasis workflow P1. | P0 hanya menampilkan metrik yang dapat diartikan secara benar; jika kontrak/dashboard disederhanakan, dokumentasikan field yang berubah dan sinkronkan frontend. |
+| BE-06 | P0 | FK dapat menolak penghapusan, beberapa kasus belum dipetakan ke respons konflik; perhitungan persediaan juga perlu uji overlap parsial. | Verifikasi kasus relasi Member–User, Event–EventTask, Assignment–History, dan alokasi jadwal. Tidak terjadi kehilangan data; error ditangani sesuai kontrak yang disepakati. |
+| BE-07 | P0 | Validasi dan autentikasi perlu diuji lintas alur. | Pengujian token dicabut/kedaluwarsa, wajib ganti password, reset/nonaktif, izin role, input invalid dan duplikasi/benturan lulus. |
+| BE-08 | P1 | Workflow EventTask, konfirmasi, riwayat, dan notifikasi belum menjadi kebutuhan inti. | Tidak memblokir P0; implementasi lanjutan hanya setelah kesepakatan tim. |
+
+BE-03 adalah pilihan rekomendasi yang paling sederhana, bukan klaim implementasi. Sampai diubah dan diuji, pembatasan pada UI tidak menyelesaikan risiko akses API. BE-04 mencakup GET /members, GET /members/{id}, GET /events, GET /events/{id}, GET /equipment, GET /equipment/{id}, GET /events/{eventId}/equipment, dan PATCH /admin/accounts/{id}; katalog layanan baca saja tidak wajib bagi ANGGOTA di UI P0.
+
+## 4. Alur integrasi paralel per modul
+
+| Tahap | Backend Developer | Frontend Developer | Syarat integrasi nyata |
+| --- | --- | --- | --- |
+| 1. Fondasi dan login | BE-01, BE-07; health, login, me, password, logout. | Scaffold React/Vite/TS, modul API, layout/route guard, halaman login dan ganti password. | Login ADMIN/ANGGOTA berhasil, token dan error tertangani, role dari data.user/me. |
+| 2. Anggota & akun | BE-02, BE-04; CRUD anggota, akun, pagination dan hak akses. | Form/tabel anggota dan akun; mock untuk daftar akun serta route yang masih perlu review. | Query akun berjalan pada Prisma nyata dan izin objek teruji. |
+| 3. Kegiatan & layanan | CRUD event, katalog layanan, validasi jadwal, BE-04/06. | Form layanan dengan ID dari API, input tanggal/waktu, tabel dan detail event. | CRUD dan konflik bisnis teruji; role baca sesuai PRD. |
+| 4. Penugasan sederhana | BE-03; CRUD assignment dan uji jadwal dua anggota. | Form admin dengan memberId/eventId, mock tabel/detail penugasan, dashboard/tampilan tugas pribadi melalui /dashboard/me. | Route umum aman, penugasan baru terlihat oleh anggota yang tepat, duplikat/benturan ditolak. |
+| 5. Peralatan | BE-04/06; CRUD master dan alokasi termasuk overlap. | Tabel peralatan, form alokasi di detail event, error stok, mock bila perlu. | Upsert 200, jumlah mengganti nilai lama, penghapusan dan conflict berjalan. |
+| 6. Dashboard | BE-05; verifikasi metrik dan scope. | Ringkasan ADMIN dan tugas pribadi ANGGOTA, hanya field P0. | Angka dan data relevan sesuai data uji; tidak menampilkan workflow/notifikasi palsu. |
+| 7. Uji bersama | Jalankan pengujian backend dan perbaiki blocker. | Matikan mock per modul yang lolos, uji alur lintas role dan UI responsif. | Checklist PRD P0 terpenuhi, tidak ada mock tersembunyi saat demo. |
+
+Tidak perlu menunggu satu tahap selesai untuk mulai membuat UI tahap berikutnya. Mock dapat membantu mengembangkan UI lebih dahulu, tetapi endpoint terblokir tidak boleh dianggap siap hanya karena tampilan sudah dibuat.
+
+## 5. Panduan penggunaan mock dan integrasi
+
+### 5.1 Data mock
+
+1. Gunakan schema dan example dari [openapi.yaml](openapi.yaml) sebagai dasar tipe TypeScript dan fixture, bukan seluruh kolom Prisma.
+2. Simulasikan status HTTP serta envelope yang sama. Sukses bisnis berbentuk `{ success: true, data: ... }`; health tidak memiliki envelope. Daftar berpaginasi menggunakan `data.items` dan `data.pagination`. Katalog layanan dan alokasi per event hanya `data.items`.
+3. Buat data terpisah untuk akun ADMIN dan dua ANGGOTA berbeda. ID contoh bersifat simulasi, bukan konstanta produksi. Jangan memasukkan token/kredensial asli ke fixture.
+4. Mock daftar akun mengikuti AccountListItem tanpa phone (target setelah perbaikan). Mock daftar/detail assignment umum hanya untuk UI ADMIN.
+5. Uji loading, empty state, sukses, 400, 401, 403, 404, 409 dan 500 sesuai kemungkinan operasi.
+6. Pisahkan implementasi mock dari HTTP client agar bisa dinonaktifkan per modul tanpa merombak halaman.
+
+### 5.2 Menangani error dan sesi
+
+| HTTP / error.code | Perilaku UI |
+| --- | --- |
+| 400 VALIDATION_ERROR | Tampilkan informasi validasi form; details bersifat opsional dan path berbentuk array. |
+| 400 INVALID_JSON | Periksa body dan Content-Type; tampilkan pesan yang mudah dipahami. |
+| 401 AUTHENTICATION_REQUIRED / INVALID_TOKEN / TOKEN_REVOKED | Bersihkan sesi yang tidak valid dan arahkan ke login. |
+| 401 MUST_CHANGE_PASSWORD | Pertahankan token valid; arahkan ke halaman ubah password, bukan logout. |
+| 401 INVALID_CURRENT_PASSWORD | Tetap pada form ubah password dan tampilkan error. |
+| 401 INVALID_CREDENTIALS | Tetap pada form login, tampilkan pesan kredensial salah. |
+| 403 FORBIDDEN / ACCOUNT_INACTIVE | Tampilkan akses ditolak atau akun nonaktif, jangan tampilkan data. |
+| 404 | Resource/route tidak ditemukan; cek URL dan ID. |
+| 409 | Konflik bisnis; gunakan error.code sesuai operasi, tampilkan pesan jelas. |
+| 422 | Validasi relasi layanan dengan EventTask (P1). |
+| 500 | Pesan generik dan opsi mencoba kembali yang relevan; jangan menampilkan detail internal. |
+
+Bentuk response ganti password dan logout adalah data.message. Untuk login gunakan data.accessToken dan data.user. Jangan asumsikan semua 401 harus logout, atau semua 409 berisi details.
+
+### 5.3 Penggunaan dashboard P0
+
+- ADMIN: gunakan upcomingEventsCount (event belum selesai, termasuk berlangsung), membersByStatus, dan lowStockEquipment sebagai indikasi stok. Untuk total penugasan, gunakan pagination.total dari daftar admin setelah BE-03 selesai. Jangan menyamakan activeAssignmentsCount dengan jumlah tugas aktif berdasarkan jadwal.
+- ANGGOTA: gunakan upcomingAssignments dan setiap item.event untuk jadwal pribadi. Klasifikasi sedang berlangsung/mendatang melalui interval waktu bila dibutuhkan UI. Daftar ini tidak mencakup riwayat lengkap; jangan membuat klaim riwayat selesai.
+- Jangan menampilkan pendingConfirmations, rejectedAssignmentsCount, tugas pengganti, tombol terima/tolak, progres status, recentNotifications, atau unreadCount sebagai fitur aktif P0.
+
+## 6. Operasi yang tidak tersedia / tidak digunakan
+
+| Kebutuhan | Keputusan P0 |
+| --- | --- |
+| GET /assignments/my atau route riwayat pribadi khusus | Tidak terdaftar; gunakan /dashboard/me untuk daftar tugas relevan. |
+| Terima/tolak penugasan atau update status | Tidak tersedia dalam Assignment CRUD; tunda ke P1. |
+| Route notifikasi, unread-count, mark-as-read | Tidak terdaftar. Array kosong pada dashboard bukan implementasi notifikasi. |
+| CRUD katalog layanan melalui POST/PUT/DELETE /services | Tidak tersedia; katalog baca saja dari seed. |
+| CRUD EventTask | Lima operasi tersedia, tetapi P1 dan tidak menjadi dependensi penugasan sederhana. |
+| Upload atau penyimpanan hasil dokumentasi | Di luar P0 saat ini; konfirmasi jika diwajibkan dosen. |
+
+Jangan membuat "endpoint sementara" di kontrak final tanpa kesepakatan backend–frontend. Usulan API yang belum dibuat harus diberi label rencana secara jelas.
+
+## 7. Bukti pengujian yang diperlukan
+
+File test berikut sudah tersedia pada repository, tetapi **belum dijalankan pada audit ini**. Gunakan sebagai titik awal; tambah test saat memperbaiki blocker. Pengujian dengan fake Prisma tidak menggantikan uji query/migrasi pada database nyata.
+
+| Modul | Referensi pengujian | Verifikasi tambahan |
+| --- | --- | --- |
+| Auth | [auth.login](../../backend/test/auth.login.test.js), [auth.password](../../backend/test/auth.password.test.js), [auth.password-access](../../backend/test/auth.password-access.test.js), [auth.middleware](../../backend/test/auth.middleware.test.js), [auth.logout](../../backend/test/auth.logout.test.js), [logout integration](../../backend/test/auth.logout.integration.test.js), [require-password-change](../../backend/test/require-password-change.test.js) | Seed admin pada DB baru; login dua role; password wajib diganti; token dicabut. |
+| Accounts | [accounts.test.js](../../backend/test/accounts.test.js) | GET daftar akun dengan Prisma nyata setelah select diperbaiki; target akun ADMIN. |
+| Members | [members.test.js](../../backend/test/members.test.js) | Batas akses baca dan penghapusan member dengan akun. |
+| Services | [services.test.js](../../backend/test/services.test.js) | Katalog hasil seed, response items. |
+| Events | [events.test.js](../../backend/test/events.test.js) | FK EventTask; update waktu terkunci; akses baca. |
+| Assignments | [assignments.test.js](../../backend/test/assignments.test.js), [assignments.integration.test.js](../../backend/test/assignments.integration.test.js) | Ubah test yang saat ini mengizinkan ANGGOTA baca daftar global sesuai keputusan akses P0; uji dua anggota, termasuk detail dan konkurensi. |
+| Equipment | [equipment.test.js](../../backend/test/equipment.test.js), [event-equipment.test.js](../../backend/test/event-equipment.test.js) | Overlap parsial, role baca, dan perbedaan metrik stok. |
+| Dashboard | [dashboard-admin.test.js](../../backend/test/dashboard-admin.test.js), [dashboard-member.test.js](../../backend/test/dashboard-member.test.js) | Verifikasi tampilan P0 dan isolasi anggota. |
+| EventTask (P1) | [event-tasks.test.js](../../backend/test/event-tasks.test.js) | Pertahankan test; tidak memblokir frontend P0. |
+
+## 8. Aturan perubahan status dan kriteria siap digunakan
+
+Untuk setiap endpoint/modul yang akan dipakai secara nyata:
+
+1. Backend menyelesaikan blocker terkait dan menguji request sukses, error utama, role, serta kepemilikan objek.
+2. Kedua developer memeriksa response nyata terhadap schema OpenAPI, termasuk nullable, pagination, status HTTP dan error.code; jika kontrak berbeda, sepakati perubahan lalu revisi dokumen.
+3. Catat bukti pengujian (commit, tanggal, lingkungan uji, test/hasil), tanpa menyimpan token/password.
+4. Perbarui x-status-integrasi di OpenAPI dan tabel API Status secara bersamaan. Status baru `siap-integrasi` hanya ditetapkan setelah pengujian nyata; jika regresi, kembali ke status yang sesuai.
+5. Frontend mengganti mock untuk endpoint tersebut dengan HTTP client dan menguji alur UI yang relevan. Catat bila integrasi end-to-end lulus.
+
+Checklist bersama:
+
+- [ ] Seed admin dan koneksi database uji berhasil.
+- [ ] Login, profil, ganti password, logout, dan pembatasan role teruji.
+- [ ] Tiga endpoint terblokir telah diperbaiki dan diuji.
+- [ ] Semua endpoint perlu-review-akses telah diselaraskan dengan PRD.
+- [ ] Alur penugasan sederhana dari ADMIN ke ANGGOTA berhasil dan data antar-anggota terisolasi.
+- [ ] Alokasi alat, konflik jadwal/stok, dan penghapusan dengan dependensi teruji.
+- [ ] Dashboard P0 tidak bergantung pada fitur P1.
+- [ ] Panduan frontend, integrasi, dan backlog konsisten dengan kontrak terbaru.
+- [ ] Mock dinonaktifkan pada alur demo yang wajib menggunakan backend asli.
+
+## 9. Dokumen pendukung
+
+- [OpenAPI](openapi.yaml) — source kontrak teknis.
+- [PRD](../planning/PRD.md) — ruang lingkup dan acceptance criteria.
+- [System Architecture](../architecture/SYSTEM_ARCHITECTURE.md) — arsitektur dan pembagian tanggung jawab.
+- [Database Design](../architecture/DATABASE_DESIGN.md) — entitas, relasi, seed, constraint.
+- [Frontend Guide](../guides/FRONTEND_GUIDE.md) dan [Integration Guide](../guides/INTEGRATION_GUIDE.md) — masih perlu disinkronkan dengan ruang lingkup P0 dan OpenAPI terbaru.
+
+Dokumen ini tidak mengubah konfigurasi, endpoint, kode backend/frontend, atau database. Status merefleksikan baseline audit statis; verifikasi runtime dilakukan bersama tim pada tahap implementasi.
