@@ -2,7 +2,7 @@
 
 ## 1. Struktur Saat Ini vs Direkomendasikan
 
-Struktur eksisting (dipertahankan, terbukti rapi):
+Struktur eksisting:
 
 ```
 backend/
@@ -20,7 +20,7 @@ backend/
 └── test/              # node --test + supertest
 ```
 
-Penambahan yang direkomendasikan (mengikuti pola yang sama, tanpa mengubah lapisan):
+Penambahan yang direkomendasikan:
 
 ```
 src/
@@ -67,8 +67,8 @@ src/
 ## 5. Konvensi Database & Migration
 
 - Semua perubahan skema lewat `prisma migrate dev --name <nama>`, jangan edit SQL migration yang sudah di-commit.
-- Untuk kebutuhan UAS, gunakan skema Prisma yang saat ini ada sebagai acuan. Buat migration baru hanya jika perubahan kode memang memerlukannya.
-- Jangan menjalankan rangkaian migration/backfill lama (M1–M4) sebagai pekerjaan wajib UAS. Hindari perubahan skema besar yang tidak dibutuhkan fitur berjalan.
+- gunakan skema Prisma yang saat ini ada sebagai acuan. Buat migration baru hanya jika perubahan kode memang memerlukannya.
+- Hindari perubahan skema besar yang tidak dibutuhkan fitur berjalan.
 - Sebelum migration yang mengubah atau menghapus data, buat backup dan uji pada database salinan.
 - `prisma db seed` untuk: katalog service (upsert, eksisting **[FAKTA]**) + akun ADMIN dari env.
 - Naming: tabel jamak snake_case, kolom snake_case, Prisma model PascalCase dengan `@map`.
