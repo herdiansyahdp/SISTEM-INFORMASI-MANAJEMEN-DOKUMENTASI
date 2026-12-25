@@ -8,20 +8,20 @@
 | Dasar kebutuhan | [PRD v1.1](../planning/PRD.md) — penugasan sederhana |
 | Baseline kode | main pada commit 18f1d6fff0e429e5e08b49e2e66950b1e013cf44 |
 
-Dokumen ini membedakan kondisi kode saat ini, rancangan frontend, dan perbaikan yang masih diperlukan untuk UAS. Detail field, operasi, dan kode error API harus diverifikasi di [OpenAPI](../api/openapi.yaml) sebelum dijadikan kontrak final.
+Dokumen ini membedakan kondisi kode saat ini, rancangan frontend, dan perbaikan yang masih diperlukan. Detail field, operasi, dan kode error API harus diverifikasi di [OpenAPI](../api/openapi.yaml) sebelum dijadikan kontrak final.
 
 ## 1. Keputusan arsitektur
 
 | Aspek | Keputusan | Alasan |
 | --- | --- | --- |
-| Topologi backend | Monolit modular dengan layered architecture | Satu aplikasi Express, beberapa modul berdasarkan fitur; sesuai skala UAS dan struktur kode yang sudah ada. |
+| Topologi backend | Monolit modular dengan layered architecture | Satu aplikasi Express, beberapa modul berdasarkan fitur dan struktur kode yang sudah ada. |
 | Penyimpanan data | Satu database MySQL/MariaDB melalui Prisma | Relasi antardata dapat dikelola menggunakan foreign key dan transaksi. |
 | Komunikasi | REST API melalui HTTP, JSON, prefiks /api | Memisahkan antarmuka pengguna dari implementasi logika bisnis. |
 | Frontend | React + Vite + TypeScript (rencana) | Dapat dikembangkan dan diuji secara paralel menggunakan kontrak dan mock API. |
 | Identitas | JWT Bearer Token dan bcrypt | Mempertahankan autentikasi yang sudah digunakan backend. |
 | Hak akses | RBAC dan pemeriksaan kepemilikan data | Membedakan kemampuan ADMIN dan ANGGOTA sesuai PRD. |
 | Repository | Monorepo, backend dan frontend terpisah folder | Memudahkan dokumentasi bersama, review, dan integrasi tim. |
-| Deployment | Lingkungan lokal terlebih dahulu | Fokus pada demonstrasi UAS, tanpa kebutuhan microservices atau infrastruktur enterprise. |
+| Deployment | Lingkungan lokal terlebih dahulu | tanpa kebutuhan microservices atau infrastruktur enterprise. |
 
 Monolit modular berarti semua modul backend berjalan di satu aplikasi/proses Express, bukan sebagai microservice yang terpisah. Pemisahan frontend dan backend tidak mengubah backend menjadi microservices.
 
