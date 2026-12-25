@@ -149,10 +149,10 @@ describe('/api/equipment', () => {
     assert.equal(response.body.error.code, 'AUTHENTICATION_REQUIRED');
   });
 
-  it('lists equipment ordered by name ascending with pagination', async () => {
+  it('lists equipment for ADMIN ordered by name ascending with pagination', async () => {
     const response = await request(app)
       .get('/api/equipment?page=1&limit=10')
-      .set('Authorization', authHeader('2'));
+      .set('Authorization', authHeader('1'));
 
     assert.equal(response.status, 200);
     assert.equal(response.body.success, true);
@@ -166,10 +166,10 @@ describe('/api/equipment', () => {
     });
   });
 
-  it('returns equipment detail or 404 when missing', async () => {
-    const found = await request(app).get('/api/equipment/1').set('Authorization', authHeader('2'));
-    const missing = await request(app).get('/api/equipment/999').set('Authorization', authHeader('2'));
-    const invalid = await request(app).get('/api/equipment/abc').set('Authorization', authHeader('2'));
+  it('returns equipment detail or 404 for ADMIN when missing', async () => {
+    const found = await request(app).get('/api/equipment/1').set('Authorization', authHeader('1'));
+    const missing = await request(app).get('/api/equipment/999').set('Authorization', authHeader('1'));
+    const invalid = await request(app).get('/api/equipment/abc').set('Authorization', authHeader('1'));
 
     assert.equal(found.status, 200);
     assert.equal(found.body.data.name, 'Drone DJI Mavic');

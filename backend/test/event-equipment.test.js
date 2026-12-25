@@ -140,10 +140,10 @@ function authHeader(subject = '1') {
 }
 
 describe('/api/events/:eventId/equipment', () => {
-  it('lists allocated equipment for an event', async () => {
+  it('lists allocated equipment for ADMIN', async () => {
     const response = await request(app)
       .get('/api/events/10/equipment')
-      .set('Authorization', authHeader('2'));
+      .set('Authorization', authHeader('1'));
 
     assert.equal(response.status, 200);
     assert.equal(response.body.success, true);
