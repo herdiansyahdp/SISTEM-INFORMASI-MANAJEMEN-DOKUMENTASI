@@ -116,11 +116,11 @@ Base URL sudah mengandung /api. Path di bawah relatif terhadap base URL. Gunakan
 | Profil / validasi sesi | `GET /auth/me` | data berisi profil; gunakan role dan mustChangePassword. |
 | Ganti password | `PATCH /auth/me/password` | currentPassword dan newPassword, data.message. |
 | Logout | `POST /auth/logout` | Cabut token melalui backend; data.message. |
-| Daftar dan pengelolaan akun | `GET /admin/accounts`, `POST /admin/accounts`, `PATCH /admin/accounts/{id}` | Daftar akun terblokir karena select member.phone; PATCH perlu review objek target. UI mengelola anggota saja, tanpa mengubah akun ADMIN. |
+| Daftar dan pengelolaan akun | `GET /admin/accounts`, `POST /admin/accounts`, `PATCH /admin/accounts/{id}` | Daftar akun telah lulus pengujian BE-02 dan siap dihubungkan; PATCH perlu review objek target. UI mengelola anggota saja, tanpa mengubah akun ADMIN. |
 | Daftar dan pengelolaan anggota | `GET /members`, `POST /members`, `GET /members/{id}`, `PUT /members/{id}`, `DELETE /members/{id}` | Dua route baca perlu review akses. Status ketersediaan dihitung backend. |
 | Pilihan layanan kegiatan | `GET /services` | data.items, tanpa pagination. Jangan buat CRUD layanan. |
 | Daftar dan pengelolaan kegiatan | `GET /events`, `POST /events`, `GET /events/{id}`, `PUT /events/{id}`, `DELETE /events/{id}` | Route baca perlu review akses. Gunakan serviceIds saat create/update. |
-| Daftar dan pengelolaan penugasan ADMIN | `GET /assignments`, `POST /assignments`, `GET /assignments/{id}`, `PUT /assignments/{id}`, `DELETE /assignments/{id}` | Daftar/detail terblokir untuk integrasi final sampai backend memperbaiki akses. Pakai mock ADMIN sementara; ANGGOTA tidak menggunakan endpoint global. |
+| Daftar dan pengelolaan penugasan ADMIN | `GET /assignments`, `POST /assignments`, `GET /assignments/{id}`, `PUT /assignments/{id}`, `DELETE /assignments/{id}` | Daftar/detail kini dibatasi ADMIN dan masih menunggu verifikasi runtime sebelum integrasi final. Pakai mock ADMIN sementara; ANGGOTA tidak menggunakan endpoint global. |
 | Daftar dan pengelolaan peralatan | `GET /equipment`, `POST /equipment`, `GET /equipment/{id}`, `PUT /equipment/{id}`, `DELETE /equipment/{id}` | Route baca perlu review akses. totalQuantity bukan stok tersisa untuk semua jadwal. |
 | Alokasi alat pada detail kegiatan | `GET /events/{eventId}/equipment`, `POST /events/{eventId}/equipment`, `DELETE /events/{eventId}/equipment/{equipmentId}` | GET items tanpa pagination, POST upsert 200 mengganti quantity. Route baca perlu review akses. |
 | Dashboard ADMIN | `GET /dashboard/admin` | Terbatas pada field P0. |
@@ -227,7 +227,7 @@ Format waktu ISO 8601 menjadi waktu yang dipahami pengguna (zona WIB untuk demo 
 
 1. Gunakan contoh OpenAPI sebagai fixture JSON yang mengikuti schema, termasuk enum, nullable, pagination, dan envelope. Siapkan data fiktif untuk ADMIN serta dua ANGGOTA yang berbeda.
 2. Pisahkan mode mock dari mode API nyata pada lapisan API/adapter. Pilih konfigurasi development per domain agar halaman tidak bergantung pada sumber data.
-3. Mock daftar akun, daftar/detail assignment, dan route yang masih perlu review akses. Mock daftar akun mengikuti AccountListItem tanpa phone, sesuai kontrak target setelah blocker diperbaiki.
+3. Gunakan API nyata untuk daftar akun sesuai AccountListItem tanpa phone setelah verifikasi BE-02. Gunakan mock daftar/detail assignment dan route yang masih perlu verifikasi akses.
 4. Uji UI terhadap data kosong, error validasi, konflik dan sesi, selain happy path. Jangan menggunakan data mock sebagai bukti hak akses server.
 5. Jangan mencampur ID fixture dengan ID backend nyata. Untuk satu alur yang saling terkait, gunakan sumber data konsisten (misalnya seluruh CRUD penugasan mock hingga daftar/detail bisa dibaca aman). Jangan melakukan mutasi nyata lalu menampilkan daftar mock seolah hasilnya aktual.
 6. Mock auth menggunakan identitas dan token simulasi hanya di development. Beralih ke auth nyata sebelum pengujian integrasi dan bersihkan data/sesi mock. Jangan meneruskan token fiktif ke backend.

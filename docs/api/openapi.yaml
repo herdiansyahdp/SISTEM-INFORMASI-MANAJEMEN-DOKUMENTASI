@@ -7,9 +7,9 @@ info:
 
     Base URL memuat /api; jangan menambahkan /api dua kali. Sukses bisnis {success: true, data: ...}; health merupakan pengecualian. Error {success: false, error: {code, message, details?}}. details umumnya hanya pada validasi Zod. Seluruh endpoint terlindungi menggunakan JWT Bearer; 401 MUST_CHANGE_PASSWORD diarahkan ke halaman ganti password (bukan logout); 401 INVALID_CURRENT_PASSWORD ditampilkan pada form.
 
-    Arti x-status-integrasi: kandidat = bentuk kontrak sesuai audit statis, uji runtime sebelum dipakai; perlu-review-akses = data/mutasi aktual perlu pembatasan role/objek; terblokir = masalah implementasi atau keamanan, mock dulu; terbatas = hanya sebagian data sesuai P0; di-luar-p0 = fitur P1. x-role-aktual menunjukkan middleware yang ada, bukan target keamanan. x-role-frontend-p0 adalah acuan penggunaan UI, bukan kontrol akses server. x-error-codes merangkum kode error yang dipetakan di implementasi; error tak tertangani menjadi INTERNAL_SERVER_ERROR.
+    Arti x-status-integrasi: siap-integrasi = pengujian backend runtime terkait telah lulus, frontend dapat menghubungkan sesuai kontrak; kandidat = bentuk kontrak sesuai audit statis, uji runtime sebelum dipakai; perlu-review-akses = data/mutasi aktual perlu pembatasan role/objek; terblokir = masalah implementasi atau keamanan, mock dulu; terbatas = hanya sebagian data sesuai P0; di-luar-p0 = fitur P1. x-role-aktual menunjukkan middleware yang ada, bukan target keamanan. x-role-frontend-p0 adalah acuan penggunaan UI, bukan kontrol akses server. x-error-codes merangkum kode error yang dipetakan di implementasi; error tak tertangani menjadi INTERNAL_SERVER_ERROR.
 
-    Frontend P0 tidak mengimplementasikan konfirmasi/penolakan/progres tugas, notifikasi, atau EventTask sebagai dependency. Tidak ada /assignments/my maupun route notifikasi pada baseline; gunakan /dashboard/me untuk penugasan pribadi. Dokumentasi tidak mengubah backend. Pastikan seed admin, query daftar akun, dan akses penugasan diperbaiki sebelum demonstrasi.
+    Frontend P0 tidak mengimplementasikan konfirmasi/penolakan/progres tugas, notifikasi, atau EventTask sebagai dependency. Tidak ada /assignments/my maupun route notifikasi pada baseline; gunakan /dashboard/me untuk penugasan pribadi. Dokumentasi tidak mengubah backend. Verifikasi seed admin dan query daftar akun telah lulus; pembatasan akses penugasan menunggu pengujian runtime sebelum demonstrasi.
 
     Semua example adalah data simulasi, bukan kredensial nyata, hasil test, atau ID yang harus di-hardcode. Contoh 200 daftar akun mengikuti schema target tanpa phone dan bukan bukti pengujian runtime. Password pada contoh adalah placeholder; jangan gunakan pada akun nyata.
 servers:
@@ -302,15 +302,15 @@ paths:
       operationId: listAccounts
       summary: Mendapatkan daftar akun
       description: |-
-        PERLU VERIFIKASI: select member.phone yang tidak tersedia telah dihapus dari kode. Schema 200 tetap tanpa phone; gunakan mock sementara sampai hasil GET 200 pada Prisma nyata terverifikasi. Daftar akun juga mencakup akun ADMIN; tinjau akses target sesuai PRD.
+        TERVERIFIKASI: GET 200 pada Prisma nyata, pagination, relasi Member tanpa phone/passwordHash, dan penolakan ANGGOTA; frontend ADMIN dapat menghubungkan sesuai kontrak. Daftar akun juga mencakup akun ADMIN; tinjau akses target sesuai PRD.
 
         Akses aktual: ADMIN. Wajib menyelesaikan perubahan password jika diminta.
 
-        Prioritas P0; integrasi terblokir. Frontend P0: ADMIN.
+        Prioritas P0; integrasi siap-integrasi. Frontend P0: ADMIN.
 
         Query bersifat strict: hanya parameter yang didokumentasikan. (page - 1) × limit tidak boleh melebihi 2147483647.
       x-prioritas: P0
-      x-status-integrasi: terblokir
+      x-status-integrasi: siap-integrasi
       x-role-aktual:
       - ADMIN
       x-role-frontend-p0:
@@ -1713,9 +1713,9 @@ paths:
       operationId: listAssignments
       summary: Mendapatkan daftar penugasan
       description: |-
-        BLOCKER hak akses: daftar/detail aktual tidak membatasi memberId sesuai sesi. ANGGOTA dilarang memakai endpoint umum pada frontend P0; gunakan /dashboard/me. Pengamanan backend wajib sebelum pelepasan integrasi P0. ADMIN boleh menyiapkan UI menggunakan mock/lingkungan uji, bukan menganggap endpoint sudah aman.
+        PERLU VERIFIKASI: daftar/detail umum kini dibatasi ADMIN dengan middleware authorize. ANGGOTA menggunakan /dashboard/me, bukan endpoint umum meskipun ID milik sendiri. Tunggu pengujian runtime sebelum integrasi nyata.
 
-        Akses aktual: ADMIN, ANGGOTA. Wajib menyelesaikan perubahan password jika diminta.
+        Akses aktual: ADMIN. Wajib menyelesaikan perubahan password jika diminta.
 
         Prioritas P0; integrasi terblokir. Frontend P0: ADMIN.
 
@@ -1724,7 +1724,6 @@ paths:
       x-status-integrasi: terblokir
       x-role-aktual:
       - ADMIN
-      - ANGGOTA
       x-role-frontend-p0:
       - ADMIN
       parameters:
@@ -1785,6 +1784,7 @@ paths:
         - MUST_CHANGE_PASSWORD
         '403':
         - ACCOUNT_INACTIVE
+        - FORBIDDEN
         '500':
         - INTERNAL_SERVER_ERROR
     post:
@@ -1881,16 +1881,15 @@ paths:
       operationId: getAssignment
       summary: Mendapatkan detail penugasan
       description: |-
-        BLOCKER hak akses: daftar/detail aktual tidak membatasi memberId sesuai sesi. ANGGOTA dilarang memakai endpoint umum pada frontend P0; gunakan /dashboard/me. Pengamanan backend wajib sebelum pelepasan integrasi P0. ADMIN boleh menyiapkan UI menggunakan mock/lingkungan uji, bukan menganggap endpoint sudah aman.
+        PERLU VERIFIKASI: daftar/detail umum kini dibatasi ADMIN dengan middleware authorize. ANGGOTA menggunakan /dashboard/me, bukan endpoint umum meskipun ID milik sendiri. Tunggu pengujian runtime sebelum integrasi nyata.
 
-        Akses aktual: ADMIN, ANGGOTA. Wajib menyelesaikan perubahan password jika diminta.
+        Akses aktual: ADMIN. Wajib menyelesaikan perubahan password jika diminta.
 
         Prioritas P0; integrasi terblokir. Frontend P0: ADMIN.
       x-prioritas: P0
       x-status-integrasi: terblokir
       x-role-aktual:
       - ADMIN
-      - ANGGOTA
       x-role-frontend-p0:
       - ADMIN
       parameters:
@@ -1946,6 +1945,7 @@ paths:
         - MUST_CHANGE_PASSWORD
         '403':
         - ACCOUNT_INACTIVE
+        - FORBIDDEN
         '404':
         - ASSIGNMENT_NOT_FOUND
         '500':
@@ -3433,8 +3433,7 @@ components:
               type: integer
               minimum: 0
           nullable: true
-      description: Response daftar tanpa member.phone; perbaikan select telah diterapkan, masih menunggu verifikasi
-        runtime. Akun tanpa member memiliki member null.
+      description: Response daftar tanpa member.phone; pengujian runtime backend telah lulus. Akun tanpa member memiliki member null.
     Service:
       type: object
       required:

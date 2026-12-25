@@ -118,6 +118,7 @@ beforeEach(() => {
             username: 'assignment-member',
             email: 'assignment-member@example.test',
             role: 'ANGGOTA',
+            memberId: 1,
           };
         }
         return null;
@@ -168,11 +169,12 @@ function body(overrides = {}) {
 }
 
 describe('/api/assignments', () => {
-  it('requires authentication to list assignments', async () => {
-    const response = await request(app).get('/api/assignments');
-
-    assert.equal(response.status, 401);
-    assert.equal(response.body.error.code, 'AUTHENTICATION_REQUIRED');
+  it('requires authentication for list and detail assignments', async () => {
+    for (const path of ['/api/assignments', '/api/assignments/100']) {
+      const response = await request(app).get(path);
+      assert.equal(response.status, 401);
+      assert.equal(response.body.error.code, 'AUTHENTICATION_REQUIRED');
+    }
   });
 
   it('lists assignments with pagination and related Member/Event data', async () => {
@@ -353,14 +355,23 @@ describe('/api/assignments', () => {
     assert.equal(remove.status, 401);
   });
 
-  it('allows ANGGOTA to read assignments but forbids mutations with 403', async () => {
+  it('forbids ANGGOTA from listing assignments or reading any global detail', async () => {
+    resetAssignments([{ id: 100, memberId: 1, eventId: 11 }, { id: 101, memberId: 2, eventId: 12 }]);
     const memberAuth = authHeader('100');
-    const list = await request(app).get('/api/assignments').set('Authorization', memberAuth);
+    for (const path of ['/api/assignments', '/api/assignments/100', '/api/assignments/101', '/api/assignments/999']) {
+      const response = await request(app).get(path).set('Authorization', memberAuth);
+      assert.equal(response.status, 403);
+      assert.equal(response.body.error.code, 'FORBIDDEN');
+      assert.equal('data' in response.body, false);
+    }
+  });
+
+  it('forbids ANGGOTA from mutating assignments with 403', async () => {
+    const memberAuth = authHeader('100');
     const create = await request(app).post('/api/assignments').set('Authorization', memberAuth).send(body());
     const update = await request(app).put('/api/assignments/1').set('Authorization', memberAuth).send(body());
     const remove = await request(app).delete('/api/assignments/1').set('Authorization', memberAuth);
 
-    assert.equal(list.status, 200);
     assert.equal(create.status, 403);
     assert.equal(create.body.error.code, 'FORBIDDEN');
     assert.equal(update.status, 403);
