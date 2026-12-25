@@ -19,7 +19,7 @@ Dokumen ini menjadi daftar kerja bersama backend dan frontend. OpenAPI mendefini
 | perlu-review-akses | 8 | Route ada, tetapi pembatasan akses/objek perlu ditinjau. Gunakan mock atau data uji lokal untuk pengembangan ADMIN; jangan rilis sebelum server aman. |
 | terblokir | 3 | Masalah implementasi atau kepemilikan data. Gunakan mock sementara untuk UI ADMIN; jangan gunakan endpoint terblokir dalam demo final. |
 | terbatas | 2 | Response ada, tetapi UI P0 hanya memakai field yang selaras dengan penugasan sederhana. |
-| di-luar-p0 | 5 | Pekerjaan P1; tidak dibutuhkan frontend UAS. |
+| di-luar-p0 | 5 | Pekerjaan P1; tidak dibutuhkan frontend MVP. |
 | **Total** | **39** | **34 operasi P0, 5 operasi P1.** |
 
 **Belum ada status lulus runtime yang ditetapkan oleh audit ini.** Kandidat bukan sinonim siap produksi. Pengujian yang terdapat di repository adalah bahan verifikasi, bukan bukti test sudah dijalankan pada baseline ini.
@@ -205,7 +205,7 @@ Bentuk response ganti password dan logout adalah data.message. Untuk login gunak
 | Route notifikasi, unread-count, mark-as-read | Tidak terdaftar. Array kosong pada dashboard bukan implementasi notifikasi. |
 | CRUD katalog layanan melalui POST/PUT/DELETE /services | Tidak tersedia; katalog baca saja dari seed. |
 | CRUD EventTask | Lima operasi tersedia, tetapi P1 dan tidak menjadi dependensi penugasan sederhana. |
-| Upload atau penyimpanan hasil dokumentasi | Di luar P0 saat ini; konfirmasi jika diwajibkan dosen. |
+| Upload atau penyimpanan hasil dokumentasi | Di luar P0 saat ini; evaluasi kembali jika kebutuhan produk berubah. |
 
 Jangan membuat "endpoint sementara" di kontrak final tanpa kesepakatan backend–frontend. Usulan API yang belum dibuat harus diberi label rencana secara jelas.
 
