@@ -55,7 +55,7 @@ Seluruh 39 operasi berikut bersumber dari OpenAPI saat ini. Detail jenis data, k
 
 | Method | Path | Role aktual | UI P0 | Status | Tindakan / catatan |
 | --- | --- | --- | --- | --- | --- | --- |
-| GET | `/admin/accounts` | ADMIN | ADMIN | terblokir (P0) | MOCK WAJIB sementara. Backend: hapus/selaraskan select member.phone yang tidak ada di schema, verifikasi hasil Prisma nyata. Schema AccountListItem merupakan target setelah perbaikan. |
+| GET | `/admin/accounts` | ADMIN | ADMIN | terblokir (P0) | MOCK WAJIB sementara sampai verifikasi runtime. Select member.phone telah dihapus; uji GET 200 dengan Prisma nyata dan cocokkan schema AccountListItem (tanpa phone). |
 | POST | `/admin/accounts` | ADMIN | ADMIN | kandidat (P0) | Kirim memberId, username, email, password; tangani duplikat 409 dan member tidak ditemukan 404. Akun baru wajib ganti password saat login. |
 | PATCH | `/admin/accounts/{id}` | ADMIN | ADMIN | perlu-review-akses (P0) | UI P0 hanya mengelola ANGGOTA. Backend masih dapat memperbarui ID akun ADMIN; batasi/putuskan target yang sah, uji reset dan nonaktif. |
 
@@ -136,8 +136,8 @@ Urutan berikut adalah rekomendasi pengerjaan sebelum demo, bukan daftar perubaha
 
 | ID | Prioritas | Masalah / cakupan | Kriteria penutupan |
 | --- | --- | --- | --- |
-| BE-01 | P0 | Perbaikan kode seed menetapkan role ADMIN secara eksplisit dan menolak perubahan role akun lama; 7 unit test lulus, verifikasi database nyata masih diperlukan. | Database uji baru setelah migrasi dan seed mempunyai admin yang benar; login memperoleh role ADMIN; tidak mengubah akun lain tanpa verifikasi. |
-| BE-02 | P0 | GET /admin/accounts meminta member.phone yang tidak ada pada schema. | Perbaiki select berdasarkan schema yang disepakati; GET 200 aktual, pagination dan AccountListItem (tanpa phone) sesuai kontrak, tanpa password hash; uji pada Prisma nyata. |
+| BE-01 | P0 | Selesai — 7 unit test lulus; migrasi dan seed pada database MySQL uji baru berhasil, akun ADMIN aktif, login 200 sebelum/sesudah seed ulang; ID, jumlah akun dan updatedAt tidak berubah. | Database uji baru setelah migrasi dan seed mempunyai admin yang benar; login memperoleh role ADMIN; tidak mengubah akun lain tanpa verifikasi. |
+| BE-02 | P0 | Perbaikan kode — select member.phone yang tidak tersedia telah dihapus dan pengujian regresi ditambah; masih perlu verifikasi Prisma nyata. | Perbaiki select berdasarkan schema yang disepakati; GET 200 aktual, pagination dan AccountListItem (tanpa phone) sesuai kontrak, tanpa password hash; uji pada Prisma nyata. |
 | BE-03 | P0 | GET /assignments dan GET /assignments/{id} dapat diakses ANGGOTA tanpa pemeriksaan kepemilikan. | Usulan P0: batasi route umum untuk ADMIN, gunakan /dashboard/me untuk ANGGOTA. Setelah keputusan kontrak disepakati, uji dua anggota berbeda, request langsung ke route umum ditolak, dashboard masing-masing hanya memuat penugasan sendiri. |
 | BE-04 | P0 | Tujuh route baca data manajemen dan PATCH akun perlu review akses. | Tetapkan role/objek yang diizinkan per PRD, uji request langsung dari ADMIN dan ANGGOTA. PATCH akun tidak boleh mengubah target ADMIN melalui alur manajemen akun anggota tanpa keputusan eksplisit. |
 | BE-05 | P0 | Metrik dashboard sebagian masih berbasis workflow P1. | P0 hanya menampilkan metrik yang dapat diartikan secara benar; jika kontrak/dashboard disederhanakan, dokumentasikan field yang berubah dan sinkronkan frontend. |
@@ -211,13 +211,13 @@ Jangan membuat "endpoint sementara" di kontrak final tanpa kesepakatan backend�
 
 ## 7. Bukti pengujian yang diperlukan
 
-File test berikut merupakan acuan pengujian. Audit awal belum menjalankan suite runtime; khusus BE-01, 7 kasus pada seed-admin.test.js telah lulus menggunakan fake Prisma dan fungsi hash simulasi. Pengujian dengan fake Prisma tidak menggantikan uji query/migrasi pada database nyata.
+File test berikut merupakan acuan pengujian. Audit awal belum menjalankan suite runtime; khusus BE-01, 7 kasus pada seed-admin.test.js telah lulus menggunakan fake Prisma dan fungsi hash simulasi; verifikasi MySQL uji baru dan login juga berhasil pada 25 Desember 2026 (main 785a3c2). Pengujian dengan fake Prisma tidak menggantikan uji query/migrasi pada database nyata.
 
 | Modul | Referensi pengujian | Verifikasi tambahan |
 | --- | --- | --- |
 | Auth | [auth.login](../../backend/test/auth.login.test.js), [auth.password](../../backend/test/auth.password.test.js), [auth.password-access](../../backend/test/auth.password-access.test.js), [auth.middleware](../../backend/test/auth.middleware.test.js), [auth.logout](../../backend/test/auth.logout.test.js), [logout integration](../../backend/test/auth.logout.integration.test.js), [require-password-change](../../backend/test/require-password-change.test.js) | Seed admin pada DB baru; login dua role; password wajib diganti; token dicabut. |
 | Seed admin | [seed-admin.test.js](../../backend/test/seed-admin.test.js) | Verifikasi migrasi dan seed pada database uji baru, login memperoleh role ADMIN dan seed ulang tidak mengubah akun. |
-| Accounts | [accounts.test.js](../../backend/test/accounts.test.js) | GET daftar akun dengan Prisma nyata setelah select diperbaiki; target akun ADMIN. |
+| Accounts | [accounts.test.js](../../backend/test/accounts.test.js), [accounts.integration.test.js](../../backend/test/accounts.integration.test.js) | Uji GET daftar akun dengan Prisma nyata melalui opt-in SIMDOK_ACCOUNT_LIST_DB_TEST=1 pada database lokal berakhiran _test; review target akun ADMIN tetap BE-04. |
 | Members | [members.test.js](../../backend/test/members.test.js) | Batas akses baca dan penghapusan member dengan akun. |
 | Services | [services.test.js](../../backend/test/services.test.js) | Katalog hasil seed, response items. |
 | Events | [events.test.js](../../backend/test/events.test.js) | FK EventTask; update waktu terkunci; akses baca. |
@@ -238,7 +238,7 @@ Untuk setiap endpoint/modul yang akan dipakai secara nyata:
 
 Checklist bersama:
 
-- [ ] Seed admin dan koneksi database uji berhasil.
+- [x] Seed admin dan koneksi database uji berhasil.
 - [ ] Login, profil, ganti password, logout, dan pembatasan role teruji.
 - [ ] Tiga endpoint terblokir telah diperbaiki dan diuji.
 - [ ] Semua endpoint perlu-review-akses telah diselaraskan dengan PRD.
