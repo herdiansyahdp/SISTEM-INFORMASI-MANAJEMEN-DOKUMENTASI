@@ -128,7 +128,7 @@ Role ADMIN mengelola data operasional; ANGGOTA mengakses penugasan pribadinya se
 - Hash password dengan bcrypt (cost 12 pada implementasi saat ini); perhatikan batas 72 byte UTF-8. Selaraskan validasi password lintas alur saat memperbaiki autentikasi/akun.
 - Jangan mengandalkan penyembunyian tombol atau halaman frontend sebagai pengamanan API.
 
-**Gap akses yang belum selesai:** GET daftar/detail assignment saat ini belum membatasi kepemilikan ANGGOTA. Rekomendasi BE-03 adalah membatasi route umum ke ADMIN dan menggunakan GET /dashboard/me sebagai sumber penugasan pribadi. Rekomendasi tersebut belum diterapkan. BE-04 juga memerlukan keputusan akses route baca member, event, equipment, alokasi, serta pengamanan target PATCH akun. Lihat [Status API](../api/API_STATUS.md) sebelum mengubah kebijakan atau menyatakan endpoint aman untuk integrasi.
+**Status akses:** BE-03 membatasi GET daftar/detail assignment ke ADMIN dan telah lulus pengujian MySQL dua anggota; ANGGOTA menggunakan GET /dashboard/me. BE-04 membatasi tujuh route baca manajemen ke ADMIN dan target PATCH akun ke ANGGOTA; masih perlu verifikasi runtime. Lihat [Status API](../api/API_STATUS.md) sebelum mengubah kebijakan atau menyatakan endpoint aman untuk integrasi.
 
 ## 5. Aturan domain yang harus dipertahankan
 

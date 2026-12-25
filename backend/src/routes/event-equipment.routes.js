@@ -9,7 +9,7 @@ export default function eventEquipmentRouter({ eventEquipmentService, authentica
 
   router.use(authenticate, requirePasswordChangeComplete);
 
-  router.get('/', controller.list);
+  router.get('/', authorize('ADMIN'), controller.list);
   router.post('/', authorize('ADMIN'), controller.allocate);
   router.delete('/:equipmentId', authorize('ADMIN'), controller.remove);
 

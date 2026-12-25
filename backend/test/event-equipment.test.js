@@ -235,4 +235,17 @@ describe('/api/events/:eventId/equipment', () => {
     assert.equal(remove.status, 403);
     assert.equal(remove.body.error.code, 'FORBIDDEN');
   });
+
+  it('denies management reads to ANGGOTA and unauthenticated callers', async () => {
+    for (const path of ['/api/events/10/equipment']) {
+      const member = await request(app).get(path).set('Authorization', authHeader('2'));
+      assert.equal(member.status, 403);
+      assert.equal(member.body.error.code, 'FORBIDDEN');
+      assert.equal('data' in member.body, false);
+
+      const unauthenticated = await request(app).get(path);
+      assert.equal(unauthenticated.status, 401);
+      assert.equal(unauthenticated.body.error.code, 'AUTHENTICATION_REQUIRED');
+    }
+  });
 });
