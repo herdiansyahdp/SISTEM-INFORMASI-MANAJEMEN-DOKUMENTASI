@@ -136,7 +136,7 @@ Frontend dapat mengembangkan layout, navigasi, form, tabel, dan state error sebe
 1. Bentuk tipe dan fixture mengikuti schema serta example OpenAPI, termasuk response error dan nilai nullable.
 2. Gunakan identitas simulasi ADMIN dan minimal dua ANGGOTA. Jangan memakai kredensial atau token asli sebagai fixture.
 3. Pisahkan adapter mock dari HTTP client. Mode mock hanya tersedia untuk pengembangan; tim boleh memilih fixture JSON atau MSW sesuai kebutuhan.
-4. Gunakan mock pada operasi terblokir dan route yang masih perlu review akses. Untuk daftar akun, gunakan schema target AccountListItem tanpa phone.
+4. Gunakan mock pada operasi terblokir dan route yang masih perlu review akses. Daftar akun telah lulus BE-02; gunakan schema AccountListItem tanpa phone pada API nyata.
 5. Pertahankan konsistensi sumber data satu alur. Jika tabel penugasan masih mock, jangan mengirim mutasi nyata dengan ID mock atau menampilkan daftar mock sebagai hasil mutasi nyata. Pilih mode pada domain/alur yang berkaitan sampai seluruh dependensi siap.
 6. Uji loading, data kosong, validasi, konflik, izin, dan kegagalan jaringan menggunakan mock.
 7. Jika beralih dari auth mock ke auth nyata, bersihkan sesi dan cache simulasi. Token mock tidak boleh dikirim ke backend.
@@ -147,6 +147,7 @@ Gunakan status setiap operasi di [API Status](../api/API_STATUS.md):
 
 | Status | Tindakan |
 | --- | --- |
+| siap-integrasi | Backend lulus pengujian runtime terkait; sambungkan UI sesuai role dan kontrak lalu jalankan uji frontend. |
 | kandidat | Uji request/response aktual dan aturan bisnis sebelum menyambungkan UI. |
 | perlu-review-akses | Sepakati serta uji batas role dan kepemilikan di server; mock untuk pengembangan sementara. |
 | terblokir | Jangan gunakan dalam integrasi final. Selesaikan blocker dan uji regresi. |
@@ -221,7 +222,7 @@ Gunakan template ringkas berikut saat menemukan ketidaksesuaian atau saat mengaj
 | Error CORS / network | Periksa origin dan tab Network browser, konfigurasi CORS, serta koneksi server. |
 | 404 route | Cek prefix /api yang terduplikasi, method, path, dan ID. |
 | 401 / 403 | Cek token, error.code, mustChangePassword, role dan status akun; jangan bypass middleware. |
-| 500 daftar akun | Periksa BE-02 dan log backend; jangan menganggap endpoint siap sebelum perbaikan terverifikasi. |
+| 500 daftar akun | Periksa log backend dan uji regresi BE-02; catat regresi jika ditemukan. |
 | Data UI tidak sesuai database | Cek mode mock/API, cache, sumber ID, pagination, dan respons aktual. |
 
 Jika kontrak berubah, backend dan frontend menyepakati bentuk baru, perbarui OpenAPI serta API Status, dan sinkronkan tipe, fixture, serta pengujian. Jelaskan perubahan pada PR; hindari mengirim token, password, atau kredensial database di issue maupun screenshot.
