@@ -5,10 +5,10 @@
 | Versi | 1.1 |
 | Tanggal revisi | 25 Desember 2026 |
 | Baseline | main pada commit `82907cc1922844a8e447aebd58ca2d6d22c4ae88` |
-| Ruang lingkup | Penugasan sederhana untuk UAS (P0) |
+| Ruang lingkup | Penugasan sederhana untuk MVP (P0) |
 | Status | Rencana implementasi; folder frontend belum tersedia pada baseline |
 
-Panduan ini ditujukan kepada Frontend Developer agar dapat bekerja mandiri secara paralel dengan Backend Developer. Tidak diperlukan implementasi UI untuk fitur P1/P2 agar demo UAS selesai.
+Panduan ini ditujukan kepada Frontend Developer agar dapat bekerja mandiri secara paralel dengan Backend Developer. Implementasi UI untuk fitur P1/P2 tidak menjadi prasyarat MVP.
 
 Baca terlebih dahulu [PRD](../planning/PRD.md), [OpenAPI](../api/openapi.yaml), dan [API Status](../api/API_STATUS.md). PRD menentukan kebutuhan; OpenAPI menentukan kontrak teknis; API Status menentukan kesiapan integrasi. Route pada tabel halaman di bawah adalah usulan routing frontend, bukan URL REST API.
 
@@ -268,6 +268,6 @@ Sebelum Pull Request fitur frontend dinyatakan siap:
 
 Kriteria demo akhir: ADMIN membuat anggota, akun, kegiatan dan penugasan; ANGGOTA login, mengganti password bila perlu, dan melihat tugas pribadinya. ADMIN mengalokasikan alat, konflik jadwal/stok dapat ditangani; pembatasan akses backend teruji. Alur demo wajib menggunakan backend nyata, bukan mock.
 
-Referensi: [PRD](../planning/PRD.md), [OpenAPI](../api/openapi.yaml), [API Status](../api/API_STATUS.md), [System Architecture](../architecture/SYSTEM_ARCHITECTURE.md), [Integration Guide](INTEGRATION_GUIDE.md) (masih perlu diselaraskan).
+Referensi: [PRD](../planning/PRD.md), [OpenAPI](../api/openapi.yaml), [API Status](../api/API_STATUS.md), [System Architecture](../architecture/SYSTEM_ARCHITECTURE.md), [Integration Guide](INTEGRATION_GUIDE.md).
 
 Dokumen ini hanya panduan; belum membuat scaffold, memilih library UI final, mengubah endpoint, atau menjalankan frontend/backend. Diagram Mermaid belum dirender dalam audit ini.

@@ -4,7 +4,7 @@
 | --- | --- |
 | Versi | 1.1 |
 | Tanggal revisi | 24 Desember 2026 |
-| Status | Rancangan kebutuhan UAS untuk ditinjau tim |
+| Status | Rancangan kebutuhan MVP untuk ditinjau tim |
 | Ruang lingkup | Penugasan sederhana |
 | Platform | Aplikasi web |
 
@@ -22,7 +22,7 @@ SIMDOK bertujuan menyediakan satu aplikasi web untuk membantu admin mengelola ke
 - Frontend dan backend dapat dikembangkan secara paralel berdasarkan kontrak API yang disepakati.
 - Alur utama ADMIN dan ANGGOTA dapat didemonstrasikan dengan data uji yang tersimpan di database.
 
-Keberhasilan UAS diukur melalui pemenuhan kriteria penerimaan P0 pada bagian 5 dan pengujian bersama pada bagian 10, bukan jumlah fitur tambahan.
+Keberhasilan MVP diukur melalui pemenuhan kriteria penerimaan P0 pada bagian 5 dan pengujian bersama pada bagian 10, bukan jumlah fitur tambahan.
 
 ## 3. Pengguna dan hak akses
 
@@ -43,7 +43,7 @@ Matriks ini adalah target kebutuhan, bukan klaim bahwa seluruh pembatasan akses 
 
 ## 4. Ruang lingkup dan prioritas
 
-### P0 — Wajib untuk demonstrasi UAS
+### P0 — Kebutuhan inti MVP
 
 Autentikasi, manajemen akun anggota, manajemen anggota, katalog layanan baca saja, manajemen kegiatan, penugasan sederhana, ketersediaan anggota, master peralatan, alokasi peralatan, dashboard kedua role, integrasi frontend–backend, dan pengujian alur inti.
 
@@ -56,14 +56,14 @@ Autentikasi, manajemen akun anggota, manajemen anggota, katalog layanan baca saj
 
 CRUD EventTask dan sebagian struktur workflow sudah ada di backend. Tidak perlu menghapusnya; namun frontend P0 tidak wajib bergantung pada workflow tersebut.
 
-### P2 — Di luar ruang lingkup UAS saat ini
+### P2 — Di luar ruang lingkup MVP saat ini
 
 - Notifikasi, reminder otomatis, dan notifikasi real-time.
 - Workflow persetujuan dan histori audit yang kompleks.
 - Microservices, orkestrasi container, dan infrastruktur enterprise.
 - Refaktor skema atau migrasi/backfill besar yang tidak diperlukan alur P0.
 
-Istilah manajemen dokumentasi dalam PRD ini mengacu pada pengelolaan operasional kegiatan dokumentasi. Penyimpanan atau pengunggahan berkas hasil dokumentasi tidak menjadi kebutuhan P0 pada rancangan ini; konfirmasi kembali apabila diwajibkan oleh dosen.
+Istilah manajemen dokumentasi dalam PRD ini mengacu pada pengelolaan operasional kegiatan dokumentasi. Penyimpanan atau pengunggahan berkas hasil dokumentasi tidak menjadi kebutuhan P0 pada rancangan ini; evaluasi kembali jika kebutuhan produk berubah.
 
 ## 5. Kebutuhan fungsional dan kriteria penerimaan
 
@@ -194,4 +194,4 @@ Temuan merupakan hasil audit statis, bukan hasil menjalankan aplikasi atau selur
 - [Panduan frontend](../guides/FRONTEND_GUIDE.md)
 - [Panduan integrasi](../guides/INTEGRATION_GUIDE.md)
 
-Dokumen terkait yang belum sinkron perlu diperbarui setelah PRD ditinjau. Tidak ada migrasi database atau perubahan kode yang diwajibkan semata-mata karena revisi dokumen ini.
+Perbarui dokumen terkait apabila kebutuhan yang telah disepakati berubah. Tidak ada migrasi database atau perubahan kode yang diwajibkan semata-mata karena revisi dokumen ini.
