@@ -136,7 +136,7 @@ Urutan berikut adalah rekomendasi pengerjaan sebelum demo, bukan daftar perubaha
 
 | ID | Prioritas | Masalah / cakupan | Kriteria penutupan |
 | --- | --- | --- | --- |
-| BE-01 | P0 | Seed admin tidak menetapkan role ADMIN; default schema ANGGOTA. | Database uji baru setelah migrasi dan seed mempunyai admin yang benar; login memperoleh role ADMIN; tidak mengubah akun lain tanpa verifikasi. |
+| BE-01 | P0 | Perbaikan kode seed menetapkan role ADMIN secara eksplisit dan menolak perubahan role akun lama; 7 unit test lulus, verifikasi database nyata masih diperlukan. | Database uji baru setelah migrasi dan seed mempunyai admin yang benar; login memperoleh role ADMIN; tidak mengubah akun lain tanpa verifikasi. |
 | BE-02 | P0 | GET /admin/accounts meminta member.phone yang tidak ada pada schema. | Perbaiki select berdasarkan schema yang disepakati; GET 200 aktual, pagination dan AccountListItem (tanpa phone) sesuai kontrak, tanpa password hash; uji pada Prisma nyata. |
 | BE-03 | P0 | GET /assignments dan GET /assignments/{id} dapat diakses ANGGOTA tanpa pemeriksaan kepemilikan. | Usulan P0: batasi route umum untuk ADMIN, gunakan /dashboard/me untuk ANGGOTA. Setelah keputusan kontrak disepakati, uji dua anggota berbeda, request langsung ke route umum ditolak, dashboard masing-masing hanya memuat penugasan sendiri. |
 | BE-04 | P0 | Tujuh route baca data manajemen dan PATCH akun perlu review akses. | Tetapkan role/objek yang diizinkan per PRD, uji request langsung dari ADMIN dan ANGGOTA. PATCH akun tidak boleh mengubah target ADMIN melalui alur manajemen akun anggota tanpa keputusan eksplisit. |
@@ -211,11 +211,12 @@ Jangan membuat "endpoint sementara" di kontrak final tanpa kesepakatan backendâ€
 
 ## 7. Bukti pengujian yang diperlukan
 
-File test berikut sudah tersedia pada repository, tetapi **belum dijalankan pada audit ini**. Gunakan sebagai titik awal; tambah test saat memperbaiki blocker. Pengujian dengan fake Prisma tidak menggantikan uji query/migrasi pada database nyata.
+File test berikut merupakan acuan pengujian. Audit awal belum menjalankan suite runtime; khusus BE-01, 7 kasus pada seed-admin.test.js telah lulus menggunakan fake Prisma dan fungsi hash simulasi. Pengujian dengan fake Prisma tidak menggantikan uji query/migrasi pada database nyata.
 
 | Modul | Referensi pengujian | Verifikasi tambahan |
 | --- | --- | --- |
 | Auth | [auth.login](../../backend/test/auth.login.test.js), [auth.password](../../backend/test/auth.password.test.js), [auth.password-access](../../backend/test/auth.password-access.test.js), [auth.middleware](../../backend/test/auth.middleware.test.js), [auth.logout](../../backend/test/auth.logout.test.js), [logout integration](../../backend/test/auth.logout.integration.test.js), [require-password-change](../../backend/test/require-password-change.test.js) | Seed admin pada DB baru; login dua role; password wajib diganti; token dicabut. |
+| Seed admin | [seed-admin.test.js](../../backend/test/seed-admin.test.js) | Verifikasi migrasi dan seed pada database uji baru, login memperoleh role ADMIN dan seed ulang tidak mengubah akun. |
 | Accounts | [accounts.test.js](../../backend/test/accounts.test.js) | GET daftar akun dengan Prisma nyata setelah select diperbaiki; target akun ADMIN. |
 | Members | [members.test.js](../../backend/test/members.test.js) | Batas akses baca dan penghapusan member dengan akun. |
 | Services | [services.test.js](../../backend/test/services.test.js) | Katalog hasil seed, response items. |
