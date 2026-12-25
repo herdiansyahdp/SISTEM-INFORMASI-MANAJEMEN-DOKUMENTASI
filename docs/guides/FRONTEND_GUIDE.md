@@ -1,114 +1,273 @@
 # FRONTEND_GUIDE — Panduan Pengembangan Frontend SIMDOK
 
-> Frontend belum dibuat. Panduan ini adalah rencana implementasi. React + Vite + TypeScript sudah disetujui (Q14); hanya library UI yang belum diputuskan (Q15).
+| Informasi | Keterangan |
+| --- | --- |
+| Versi | 1.1 |
+| Tanggal revisi | 25 Desember 2026 |
+| Baseline | main pada commit `82907cc1922844a8e447aebd58ca2d6d22c4ae88` |
+| Ruang lingkup | Penugasan sederhana untuk UAS (P0) |
+| Status | Rencana implementasi; folder frontend belum tersedia pada baseline |
 
-## 1. Struktur Proyek (React + Vite)
+Panduan ini ditujukan kepada Frontend Developer agar dapat bekerja mandiri secara paralel dengan Backend Developer. Tidak diperlukan implementasi UI untuk fitur P1/P2 agar demo UAS selesai.
 
+Baca terlebih dahulu [PRD](../planning/PRD.md), [OpenAPI](../api/openapi.yaml), dan [API Status](../api/API_STATUS.md). PRD menentukan kebutuhan; OpenAPI menentukan kontrak teknis; API Status menentukan kesiapan integrasi. Route pada tabel halaman di bawah adalah usulan routing frontend, bukan URL REST API.
+
+## 1. Teknologi dan setup lokal
+
+| Bagian | Pilihan |
+| --- | --- |
+| Framework dan bahasa | React + Vite + TypeScript (rencana yang telah disepakati) |
+| Routing | React Router (rekomendasi) |
+| HTTP client | Fetch API atau Axios; pilih satu, dengan konfigurasi terpusat |
+| State | React Context untuk sesi dan state lokal; TanStack Query opsional untuk server state/cache |
+| UI | CSS atau library UI yang disepakati tim; belum diputuskan |
+| Mock | Fixture JSON dan adapter mock, atau MSW jika diperlukan |
+
+Tidak wajib memakai Redux, library UI tertentu, atau generator client untuk P0. Pilih alat yang dipahami tim, hindari dependensi yang tidak diperlukan, dan catat versi yang dipasang di package.json/package-lock.json. Pastikan versi Node.js memenuhi syarat tooling yang dipilih.
+
+Contoh memulai dari root repository pada branch frontend tersendiri (hanya bila folder frontend belum ada):
+
+```powershell
+npm create vite@latest frontend -- --template react-ts
+cd frontend
+npm install
+npm run dev
 ```
+
+Vite umumnya berjalan di http://localhost:5173. Sesuaikan port jika berbeda. Siapkan konfigurasi lokal frontend:
+
+```dotenv
+VITE_API_BASE_URL=http://localhost:3000/api
+```
+
+Variabel VITE_* dapat dibaca dari browser. Jangan simpan DATABASE_URL, JWT_SECRET, password admin, atau rahasia backend di konfigurasi frontend. Saat menambahkan frontend/.env.example yang hanya berisi URL publik, sesuaikan aturan .gitignore agar file contoh dapat dilacak, bukan .env lokal. Jangan membuat file konfigurasi asli yang berisi kredensial di repository.
+
+## 2. Struktur folder yang direkomendasikan
+
+```text
 frontend/
-├── .env                    # VITE_API_BASE_URL
+├── .env.example
+├── package.json
+├── package-lock.json
 ├── index.html
 ├── vite.config.ts
 └── src/
     ├── main.tsx
     ├── app/
-    │   ├── router.tsx          # route + guard
-    │   ├── AppLayout.tsx       # header (bell, profil), sidebar admin
-    │   └── providers/          # AuthProvider, QueryProvider
+    │   ├── router.tsx
+    │   ├── layouts/
+    │   │   ├── AdminLayout.tsx
+    │   │   └── MemberLayout.tsx
+    │   └── providers/
+    │       └── AuthProvider.tsx
     ├── features/
-    │   ├── auth/               # LoginPage, useAuth, guards
-    │   ├── dashboard/          # AdminDashboard, MyDashboard
-    │   ├── events/             # list, form, kalender
+    │   ├── auth/
+    │   ├── dashboard/
     │   ├── members/
-    │   ├── assignments/        # admin form, my-tasks, detail, status
-    │   ├── equipment/
-    │   ├── notifications/      # bell, panel, halaman riwayat
-    │   └── accounts/           # (ADMIN) kelola akun
-    └── shared/
-        ├── api/                # axios instance, interceptor, endpoints per domain
-        ├── types/              # tipe dari openapi.yaml
-        ├── components/         # Button, Card, Table, Badge, EmptyState...
-        └── utils/              # format tanggal, pagination
+    │   ├── accounts/
+    │   ├── events/
+    │   ├── assignments/
+    │   └── equipment/
+    ├── shared/
+    │   ├── api/          # HTTP client, adapter, error handling
+    │   ├── types/        # Tipe berdasarkan kontrak API
+    │   ├── components/   # Tabel, form, dialog, badge, feedback
+    │   └── utils/        # Format waktu, pagination
+    └── mocks/            # Fixture dan handler dev-only
 ```
 
-## 2. Halaman dan Tanggung Jawab Komponen
+Setiap fitur dapat memiliki halaman, komponen, tipe, dan fungsi API sendiri. Mulai dengan struktur yang diperlukan saja; tidak perlu membuat semua file kosong atau lapisan abstraksi sebelum ada kebutuhan nyata. Katalog Service dipakai sebagai referensi pilihan pada modul events; alokasi peralatan dapat menjadi bagian dari detail event.
 
-| Route | Halaman | Role | Isi |
-|---|---|---|---|
-| `/login` | Login | publik | form identifier+password |
-| `/` | Dashboard | ANGGOTA | tugas mendatang, berjalan, riwayat, notifikasi terbaru |
-| `/admin` | Dashboard | ADMIN | ringkasan, ketersediaan anggota, event mendatang |
-| `/admin/events` + `/admin/events/:id` | CRUD event | ADMIN | form, daftar, ubah jadwal (tampil daftar konflik 409), batal event |
-| `/admin/members` | CRUD member | ADMIN | data + status + buat akun |
-| `/admin/events/:id` + `/admin/tasks` | Manajemen pekerjaan | ADMIN | buat pekerjaan per layanan, status, riwayat anggota per pekerjaan, tunjuk/pengganti |
-| `/admin/equipment` | Peralatan | ADMIN | katalog + alokasi + sisa stok |
-| `/admin/accounts` | Akun | ADMIN | kelola akun ANGGOTA |
-| `/tasks` | Tugas saya | ANGGOTA | upcoming/history |
-| `/tasks/:id` | Detail tugas | ANGGOTA | info event, jadwal, konfirmasi TERIMA/TOLAK (alasan wajib saat TOLAK), update status |
-| `/notifications` | Riwayat notifikasi | semua | daftar terpaginasi |
+## 3. Halaman, routing, dan hak akses P0
 
-Komponen inti reusable: `PageHeader`, `DataTable` (responsif → kartu di mobile), `StatusBadge` (assignment/member), `NotificationBell`, `ConflictList` (menampilkan `error.details` dari 409).
+| Route frontend (usulan) | Role | Isi dan aksi |
+| --- | --- | --- |
+| `/login` | PUBLIK | Form identifier (username/email) dan password, pesan kredensial salah/akun nonaktif. |
+| `/change-password` | ADMIN, ANGGOTA | Form password saat ini dan baru; juga jalur wajib setelah reset/akun baru. |
+| `/profile` | ADMIN, ANGGOTA | Informasi akun dan akses ganti password/logout. |
+| `/admin` | ADMIN | Ringkasan kegiatan, anggota, penugasan dan indikasi stok; aksi cepat. |
+| `/admin/members` | ADMIN | Daftar, detail, tambah, ubah, hapus anggota dan status ketersediaan. |
+| `/admin/accounts` | ADMIN | Buat akun anggota, daftar akun, aktif/nonaktif, reset password. |
+| `/admin/events` | ADMIN | Daftar, tambah, ubah, hapus kegiatan dan layanan terkait. |
+| `/admin/events/:id` | ADMIN | Detail kegiatan, pilihan layanan, panel alokasi peralatan dan akses membuat penugasan. |
+| `/admin/assignments` | ADMIN | Daftar, detail, tambah, ubah, hapus penugasan sederhana. |
+| `/admin/equipment` | ADMIN | Daftar, detail, tambah, ubah, hapus master peralatan. |
+| `/` | ANGGOTA | Dashboard pribadi: tugas yang masih relevan dan jadwal kegiatan. |
+| `/tasks` | ANGGOTA | Daftar/detil tugas milik sendiri dari dashboard pribadi; tidak ada aksi konfirmasi. |
+| `/403`, halaman 404 | Sesuai keadaan | Pesan akses tidak diizinkan atau halaman tidak ditemukan. |
 
-## 3. Strategi Routing
+Halaman detail/form dapat berupa halaman terpisah atau dialog sesuai UX tim; struktur URL di atas adalah rekomendasi, bukan keputusan desain visual yang mengikat. Pada P0 tidak diperlukan halaman registrasi publik, kelola EventTask, riwayat tugas lengkap, notifikasi, konfirmasi terima/tolak, perubahan progres, dan penyimpanan hasil dokumentasi.
 
-- `createBrowserRouter`; layout berbeda per role setelah login.
-- **Route guard**: `RequireAuth` (token ada & `me` valid) dan `RequireRole('ADMIN')`. Redirect ke `/` bila salah role.
-- Token kedaluwarsa (401 dari interceptor) → bersihkan sesi → redirect `/login` (simpan lokasi untuk kembali).
-- Guard hanya UX; backend tetap penjaga sesungguhnya.
+### Navigasi
 
-## 4. Pengelolaan Status Autentikasi
+- ADMIN: Dashboard, Kegiatan, Anggota, Akun, Penugasan, Peralatan, Profil.
+- ANGGOTA: Dashboard, Tugas Saya, Profil.
+- Kedua role dapat logout. Tombol dan menu sesuai role; backend tetap bertanggung jawab terhadap otorisasi.
+- Saat wajib mengganti password, batasi navigasi ke ganti password, profil yang diperlukan, dan logout.
 
-- Strategi penyimpanan token belum diputuskan. Jangan menganggap `localStorage` sebagai keputusan final; evaluasi risiko XSS dan opsi memori/sessionStorage atau cookie `httpOnly` sesuai ADR-16 dan OPEN_QUESTIONS R3.
-- `AuthProvider`: state `user` (id, role, member, `mustChangePassword`) dari respons login/`GET /api/auth/me`.
-- Jika `mustChangePassword=true`, arahkan ke halaman ganti password dan batasi navigasi ke fitur lain sampai password berhasil diganti.
-- Axios interceptor: pasang `Authorization: Bearer`, tangkap 401 global.
-- 403 → halaman "tidak berizin"; jangan tampilkan data.
+## 4. Pemetaan halaman dengan API aktual
 
-## 5. Integrasi API
+Base URL sudah mengandung /api. Path di bawah relatif terhadap base URL. Gunakan URL dan method persis sesuai OpenAPI.
 
-- Satu modul `shared/api` per domain; tipe TypeScript digenerate/ ditulis manual **sinkron dengan openapi.yaml**.
-- TanStack Query: query key per domain (`['assignments','my','upcoming']`), invalidasi setelah mutasi.
-- Fase awal: **mock** (MSW atau json statis) mengikuti skema openapi.yaml; mock dimatikan bertahap per fitur (DEVELOPMENT_ROADMAP).
+| Halaman / fungsi | Operasi API | Catatan integrasi |
+| --- | --- | --- |
+| Health (diagnostik lokal) | `GET /health` | Publik, tanpa envelope bisnis; bukan health database. |
+| Login | `POST /auth/login` | data.accessToken, data.user, data.expiresIn. |
+| Profil / validasi sesi | `GET /auth/me` | data berisi profil; gunakan role dan mustChangePassword. |
+| Ganti password | `PATCH /auth/me/password` | currentPassword dan newPassword, data.message. |
+| Logout | `POST /auth/logout` | Cabut token melalui backend; data.message. |
+| Daftar dan pengelolaan akun | `GET /admin/accounts`, `POST /admin/accounts`, `PATCH /admin/accounts/{id}` | Daftar akun terblokir karena select member.phone; PATCH perlu review objek target. UI mengelola anggota saja, tanpa mengubah akun ADMIN. |
+| Daftar dan pengelolaan anggota | `GET /members`, `POST /members`, `GET /members/{id}`, `PUT /members/{id}`, `DELETE /members/{id}` | Dua route baca perlu review akses. Status ketersediaan dihitung backend. |
+| Pilihan layanan kegiatan | `GET /services` | data.items, tanpa pagination. Jangan buat CRUD layanan. |
+| Daftar dan pengelolaan kegiatan | `GET /events`, `POST /events`, `GET /events/{id}`, `PUT /events/{id}`, `DELETE /events/{id}` | Route baca perlu review akses. Gunakan serviceIds saat create/update. |
+| Daftar dan pengelolaan penugasan ADMIN | `GET /assignments`, `POST /assignments`, `GET /assignments/{id}`, `PUT /assignments/{id}`, `DELETE /assignments/{id}` | Daftar/detail terblokir untuk integrasi final sampai backend memperbaiki akses. Pakai mock ADMIN sementara; ANGGOTA tidak menggunakan endpoint global. |
+| Daftar dan pengelolaan peralatan | `GET /equipment`, `POST /equipment`, `GET /equipment/{id}`, `PUT /equipment/{id}`, `DELETE /equipment/{id}` | Route baca perlu review akses. totalQuantity bukan stok tersisa untuk semua jadwal. |
+| Alokasi alat pada detail kegiatan | `GET /events/{eventId}/equipment`, `POST /events/{eventId}/equipment`, `DELETE /events/{eventId}/equipment/{equipmentId}` | GET items tanpa pagination, POST upsert 200 mengganti quantity. Route baca perlu review akses. |
+| Dashboard ADMIN | `GET /dashboard/admin` | Terbatas pada field P0. |
+| Dashboard / tugas pribadi ANGGOTA | `GET /dashboard/me` | Terbatas pada upcomingAssignments dan jadwal. Identitas anggota berasal dari sesi, bukan query memberId. |
 
-## 6. Dashboard ADMIN
+Lihat [API_STATUS.md](../api/API_STATUS.md) untuk status setiap operasi, blocker, dan pekerjaan backend. Semua status kandidat masih perlu uji runtime. Pemetaan ini tidak mengizinkan integrasi nyata pada endpoint yang belum diverifikasi.
 
-- Kartu ringkasan: event mendatang, penugasan aktif, anggota per status.
-- Tabel ketersediaan anggota (status + tugas mendatang) → klik → detail member.
-- Tampilkan `EventTask.status` (lifecycle) terpisah dari `staffingStatus` (pemenuhan personel); jangan gabungkan keduanya menjadi satu badge.
-- Panel "Belum ditugaskan" (`staffingStatus=BELUM_DITUGASKAN`), "Menunggu konfirmasi" (`MENUNGGU_KONFIRMASI`), dan "Kurang personel" (`KURANG_PERSONEL`, tampilkan shortageCount + alasan penolakan) → aksi tugaskan pengganti.
-- Indikator stok peralatan menipis.
-- Aksi cepat: buat event → buat penugasan.
+### Form dan aturan bisnis yang penting
 
-## 7. Dashboard ANGGOTA
+| Form / fitur | Aturan UI dan data |
+| --- | --- |
+| Anggota | fullName, division sesuai enum Division. Status BERTUGAS/AKAN_BERTUGAS/KOSONG ditampilkan dari response, bukan disimpan melalui form. |
+| Akun anggota | memberId dari pilihan anggota, username, email, password awal; PATCH menerima isActive atau newPassword (minimal satu). Jangan mengirim passwordHash/role. |
+| Kegiatan | name, startTime, endTime, serviceIds (minimal satu ID unik); description opsional untuk POST, wajib pada PUT dan boleh null. Waktu selesai harus setelah waktu mulai. Perubahan jadwal yang masih memiliki penugasan/alokasi dapat ditolak dengan EVENT_SCHEDULE_LOCKED. |
+| Penugasan | Kirim hanya memberId dan eventId (integer). Jangan kirim eventTaskId, status, atau confirmationDeadline. Konflik duplikat/benturan ditangani melalui 409. Hapus penugasan bukan proses perubahan status. |
+| Master peralatan | name, totalQuantity (integer minimal 1), description opsional. Jangan mengurangi stok di bawah alokasi yang diizinkan backend. |
+| Alokasi alat | equipmentId dan quantity (integer minimal 1) dalam konteks eventId. POST untuk pasangan yang sama mengganti quantity lama, bukan menambah; 409 EQUIPMENT_STOCK_INSUFFICIENT ditampilkan pada form. |
 
-- "Tugas berikutnya" menonjol (nama event, layanan, countdown); tampilkan status Assignment milik anggota, bukan status staffing keseluruhan sebagai status pribadi.
-- Bagian "Menunggu konfirmasi saya": daftar tugas `MENUNGGU_KONFIRMASI` dengan aksi TERIMA / TOLAK (modal alasan wajib saat TOLAK).
-- Daftar tugas mendatang & berjalan; tab riwayat (termasuk riwayat penolakan sendiri).
-- Tombol status tugas di detail (hanya transisi valid yang ditampilkan — kirim 409 tetap ditangani).
-- Panel notifikasi mudah dijangkau.
+Frontend boleh memvalidasi input untuk UX tetapi jangan menjadi sumber kebenaran aturan bisnis. ID, label, dan enum diambil dari kontrak/data API; jangan hardcode ID fixture untuk request nyata. Tampilkan pesan konflik, batalkan aksi tidak valid, dan refresh data terkait setelah mutasi berhasil. Untuk penghapusan, gunakan dialog konfirmasi; jika backend menolak karena dependensi, perlihatkan pesan yang jelas tanpa mencoba menghapus data secara paksa.
 
-## 8. Antarmuka Notifikasi
+## 5. Autentikasi, state sesi, dan route guard
 
-- `NotificationBell` di header: badge `unread-count` (polling 60 dtk, `visibilitychange` untuk jeda saat tab tersembunyi).
-- Panel dropdown (≤10 terbaru) + halaman penuh terpaginasi.
-- Item: ikon per tipe, judul, waktu relatif, titik belum dibaca; klik → navigasi `assignmentId`/`eventId` + `PATCH read`.
-- "Tandai semua dibaca".
+Usulan implementasi AuthProvider menyimpan accessToken, profil (id, name, username, email, role, memberId, mustChangePassword), dan status sesi/loading. Sumber role adalah response backend; frontend tidak mengubah role secara manual.
 
-## 9. Persyaratan Desain Responsif
+```mermaid
+flowchart TD
+    A["Mulai aplikasi"] --> B{"Ada sesi token?"}
+    B -->|Tidak| L["Login"]
+    B -->|Ya| M["Validasi /auth/me"]
+    L --> V["POST /auth/login"]
+    V -->|Gagal| L
+    V -->|Berhasil| C{"mustChangePassword?"}
+    M -->|Sesi valid| C
+    M -->|Token tidak valid| L
+    C -->|Ya| P["Ganti password"]
+    P -->|"Berhasil, GET /auth/me"| C
+    C -->|Tidak| R{"Role"}
+    R -->|ADMIN| ADM["Dashboard ADMIN"]
+    R -->|ANGGOTA| ANG["Dashboard ANGGOTA"]
+```
 
-- Breakpoint: mobile < 768px, tablet 768–1023px, desktop ≥ 1024px; wajib nyaman pada 360px.
-- Tabel data → kartu bertumpuk di mobile; form dua kolom → satu kolom.
-- Target sentuh ≥ 44px; navigasi bawah (bottom nav) untuk ANGGOTA di mobile, sidebar untuk desktop.
-- Uji pada DevTools device toolbar (360×640, 768×1024, 1280×800) sebelum menyatakan selesai.
+- RequireAuth menunggu validasi sesi selesai sebelum membuka route terlindungi. Jika token tidak tersedia atau tidak valid, arahkan ke login.
+- RequirePasswordChange memeriksa mustChangePassword dan memprioritaskan halaman ganti password; pengguna tetap dapat mengakses jalur yang memang diizinkan backend.
+- RequireRole memeriksa role pengguna. Role yang tidak cocok diarahkan ke halaman 403 atau dashboard sesuai role. Guard hanya UX, tidak menggantikan otorisasi server.
+- Login menggunakan identifier dan password. Setelah berhasil, baca data.accessToken dan data.user dari envelope.
+- Ganti password memakai PATCH /auth/me/password. Setelah sukses, perbarui profil melalui GET /auth/me; jangan mengasumsikan flag telah berubah hanya dari data lokal.
+- Logout panggil POST /auth/logout untuk mencabut token; setelah sukses, hapus token, profil, dan cache data sesi. Jika request logout gagal, sediakan pesan bahwa pencabutan token belum terkonfirmasi dan tetap memungkinkan pengguna mengakhiri sesi UI lokal; jangan mengklaim token server sudah dicabut.
+- Jangan gunakan token/role dari fixture pada request backend nyata. Saat berganti akun atau logout, bersihkan cache/query agar data pengguna terdahulu tidak muncul.
 
-## 10. Evaluasi Library UI (Q15 — belum diputuskan)
+**Penyimpanan token belum diputuskan tim.** Rekomendasi sederhana untuk demo adalah menyimpan token di memori melalui AuthProvider (dengan konsekuensi pengguna login ulang setelah reload). Jika sesi harus bertahan saat reload, tim perlu memilih strategi penyimpanan dan mengevaluasi risiko XSS; sessionStorage juga dapat diakses JavaScript. Jangan menyebut localStorage sebagai pilihan yang aman secara otomatis. Cookie HttpOnly memerlukan perubahan kontrak/backend dan bukan kemampuan autentikasi saat ini. Jangan menaruh token di URL atau log.
 
-Jangan memilih library UI sebelum tim menyepakati kebutuhan komponen. Evaluasi kandidat berdasarkan:
+## 6. Pengelolaan data API dan error
 
-- Komponen yang benar-benar diperlukan: form, dialog/modal, dropdown, toast, badge/status, tabel, pagination, kalender/date-time picker.
-- Aksesibilitas keyboard, screen reader, fokus, dan kontras.
-- Responsivitas pada layar HP/laptop dan kemudahan menyesuaikan tampilan.
-- Dukungan TypeScript, dokumentasi, stabilitas, ukuran bundle, dan kemudahan kustomisasi.
-- Kesesuaian visual dengan kebutuhan SIMDOK; jangan memilih hanya karena populer.
+Gunakan satu HTTP client untuk base URL, JSON, dan pemasangan header Authorization: Bearer pada endpoint terlindungi. Pisahkan API function per domain dari komponen UI. Tipe TypeScript mengikuti schema OpenAPI, bukan model Prisma. Jika menggunakan TanStack Query, invalidasi cache list/detail/dashboard setelah mutasi; tanpa library tersebut lakukan refresh data yang setara.
 
-Hasil evaluasi dan keputusan library dicatat sebelum implementasi komponen bersama. Q15 tidak memblokir scaffold frontend atau pengembangan fitur yang memakai komponen sementara.
+| Bentuk response | Cara membaca |
+| --- | --- |
+| Objek bisnis | response.data dalam envelope success (untuk Fetch: body.data; untuk Axios: axiosResponse.data.data). |
+| Daftar berpaginasi | data.items dan data.pagination: page, limit, total, totalPages. |
+| Katalog layanan/alokasi | data.items; tidak mempunyai pagination. |
+| Login | data.accessToken, data.tokenType, data.expiresIn, data.user. |
+| Health | status, service, timestamp langsung pada body. |
+| Error | success:false, error.code, error.message, details opsional. |
+
+Gunakan page=1 dan limit=20 sebagai default, maksimal limit=100. Kirim hanya parameter yang didokumentasikan; daftar assignment tidak mendukung filter memberId/upcoming. Filter tampilan lokal pada satu halaman bukan pencarian seluruh database. Jangan mengirim field ekstra ke validator strict.
+
+| Keadaan | Perilaku UI |
+| --- | --- |
+| Loading | Skeleton/indikator; cegah submit ganda. |
+| Data kosong | Pesan kosong dan aksi yang relevan untuk role. |
+| 400 VALIDATION_ERROR | Tampilkan pesan per field jika details tersedia; path biasanya array. |
+| 401 INVALID_CREDENTIALS | Tetap pada login, tampilkan pesan. |
+| 401 INVALID_CURRENT_PASSWORD | Tetap pada form ganti password. |
+| 401 MUST_CHANGE_PASSWORD | Pertahankan token valid, arahkan ke ganti password. |
+| 401 AUTHENTICATION_REQUIRED / INVALID_TOKEN / TOKEN_REVOKED | Bersihkan sesi dan kembali ke login. |
+| 403 FORBIDDEN / ACCOUNT_INACTIVE | Tampilkan akses ditolak atau akun nonaktif; jangan pertahankan tampilan data terlindungi. |
+| 404 | Tampilkan resource tidak ditemukan. |
+| 409 | Tampilkan pesan konflik dari API, jangan mengasumsikan error.details ada. |
+| 500 atau jaringan gagal | Pesan generik dan aksi coba lagi; jangan membocorkan detail server. |
+
+Status HTTP saja tidak cukup untuk penanganan 401; periksa error.code agar kewajiban ganti password dan password saat ini salah tidak menyebabkan logout yang tidak semestinya.
+
+## 7. Dashboard sesuai penugasan sederhana
+
+### ADMIN
+
+- Gunakan upcomingEventsCount sebagai jumlah kegiatan yang belum selesai (termasuk berlangsung), bukan hanya kegiatan yang mulai di masa depan.
+- Gunakan membersByStatus untuk ringkasan ketersediaan anggota. Bila membutuhkan tabel anggota, gunakan endpoint members pada UI ADMIN setelah review akses.
+- Untuk total penugasan, gunakan pagination.total dari daftar assignment ADMIN hanya setelah blocker akses diperbaiki. activeAssignmentsCount pada dashboard masih berdasarkan status workflow, bukan hitungan jadwal aktif yang dapat dipercaya pada P0.
+- Gunakan lowStockEquipment sebagai indikasi alat yang menipis; totalQuantity, peakAllocated, availableQuantity memiliki makna berbeda. Jangan menyatakan stok tersedia pada waktu tertentu tanpa validasi backend.
+- Sediakan aksi cepat membuat kegiatan, anggota, penugasan, peralatan atau alokasi sesuai kebutuhan.
+
+### ANGGOTA
+
+- Gunakan upcomingAssignments dari /dashboard/me. Item berisi event (id, name, startTime, endTime) dan dapat memiliki eventTask=null. Jangan mewajibkan data eventTask atau nama layanan dari item tersebut.
+- Tampilkan nama kegiatan, jadwal, dan status waktu yang diturunkan dari interval: berlangsung apabila startTime ≤ sekarang < endTime; mendatang apabila startTime > sekarang.
+- Detail tugas dapat ditampilkan dari item yang sudah diterima (misalnya kartu/dialog). Jika detail dibuka ulang, ambil /dashboard/me dan cari item milik sesi. Jangan meminta GET /assignments/{id} untuk anggota.
+- Tidak ada riwayat lengkap pada endpoint ini; jangan menjanjikan daftar tugas selesai.
+- Jangan mengartikan MENUNGGU_KONFIRMASI sebagai instruksi menerima/menolak; jangan tampilkan pendingConfirmations, progres atau badge notifikasi sebagai fitur aktif P0.
+
+Format waktu ISO 8601 menjadi waktu yang dipahami pengguna (zona WIB untuk demo jika disepakati). Kirim waktu dengan offset/zona yang jelas ke backend; hindari interpretasi datetime-local yang keliru. Jangan mengubah isi tanggal pada response hanya untuk menyesuaikan tampilan.
+
+## 8. Strategi mock dan kerja paralel
+
+1. Gunakan contoh OpenAPI sebagai fixture JSON yang mengikuti schema, termasuk enum, nullable, pagination, dan envelope. Siapkan data fiktif untuk ADMIN serta dua ANGGOTA yang berbeda.
+2. Pisahkan mode mock dari mode API nyata pada lapisan API/adapter. Pilih konfigurasi development per domain agar halaman tidak bergantung pada sumber data.
+3. Mock daftar akun, daftar/detail assignment, dan route yang masih perlu review akses. Mock daftar akun mengikuti AccountListItem tanpa phone, sesuai kontrak target setelah blocker diperbaiki.
+4. Uji UI terhadap data kosong, error validasi, konflik dan sesi, selain happy path. Jangan menggunakan data mock sebagai bukti hak akses server.
+5. Jangan mencampur ID fixture dengan ID backend nyata. Untuk satu alur yang saling terkait, gunakan sumber data konsisten (misalnya seluruh CRUD penugasan mock hingga daftar/detail bisa dibaca aman). Jangan melakukan mutasi nyata lalu menampilkan daftar mock seolah hasilnya aktual.
+6. Mock auth menggunakan identitas dan token simulasi hanya di development. Beralih ke auth nyata sebelum pengujian integrasi dan bersihkan data/sesi mock. Jangan meneruskan token fiktif ke backend.
+7. Setelah endpoint lulus verifikasi menurut API Status, ganti adapter mock dengan HTTP nyata per modul, jalankan ulang alur UI dan catat hasil. Atur agar mode mock tidak aktif secara tersembunyi pada build/demo final. Jangan mencampur data riil dengan data simulasi dalam laporan hasil demo.
+
+## 9. Desain UI dan komponen reusable
+
+Gunakan rancangan UI/UX tim sebagai acuan. Tim frontend menentukan detail visual dan library setelah mempertimbangkan kebutuhan form, modal, tabel, pagination, badge/status, tanggal/waktu, aksesibilitas, dan responsivitas. Pemilihan library tidak memblokir scaffold atau pengembangan logika.
+
+- Komponen utama: AppLayout, PageHeader, DataTable, Pagination, FormField, ConfirmDialog, StatusBadge, LoadingState, EmptyState, ErrorState/Alert. Jangan membuat komponen notifikasi P1/P2.
+- Prioritaskan navigasi mudah ditemukan, label form yang jelas, pesan error dekat input, kontras yang cukup, focus indicator, dan navigasi keyboard.
+- Tampilan mobile: tabel dapat digulir atau menjadi kartu; form satu kolom; sidebar dapat menjadi drawer. Usahakan tombol sentuh nyaman (sekitar 44 px) dan jangan mengandalkan warna saja untuk status.
+- Uji lebar 360 px, tablet 768 px, dan desktop 1280 px; ukuran tersebut merupakan target uji, bukan aturan desain yang kaku.
+- Jangan menambahkan menu/halaman yang hanya menampilkan data palsu untuk fitur di luar P0.
+
+## 10. Urutan implementasi dan kriteria selesai
+
+| Tahap | Pekerjaan frontend | Dependensi / verifikasi |
+| --- | --- | --- |
+| 1 | Scaffold, layout, routing, login, profil, ganti password, logout | Backend seed dan auth; mock terlebih dahulu jika diperlukan. |
+| 2 | Halaman anggota, akun, katalog layanan | Daftar akun masih terblokir; review akses data dan target akun. |
+| 3 | Kegiatan dan detailnya | Validasi waktu/layanan dan konflik jadwal. |
+| 4 | Penugasan sederhana admin dan tugas pribadi anggota | Perbaikan akses penugasan; /dashboard/me untuk anggota. |
+| 5 | Master peralatan dan alokasi alat | Jalur POST upsert dan 409 persediaan, review akses baca. |
+| 6 | Ringkasan dashboard kedua role | Gunakan hanya metrik P0; verifikasi konsistensi data. |
+| 7 | Integrasi per modul dan demo | Setelah blocker selesai, mock dinonaktifkan dan alur utama diuji bersama. |
+
+Sebelum Pull Request fitur frontend dinyatakan siap:
+
+- [ ] Halaman dan navigasi sesuai role serta kebutuhan PRD P0.
+- [ ] Tipe, request, HTTP method, response, validasi dan error sesuai OpenAPI.
+- [ ] Loading, empty state, error, sukses, submit ganda dan pagination ditangani sesuai fitur.
+- [ ] Route guard dan alur wajib ganti password berjalan; data sesi pengguna sebelumnya dibersihkan ketika logout/login akun lain.
+- [ ] Tidak ada request ANGGOTA ke daftar/detail assignment global.
+- [ ] Halaman responsif dan dapat digunakan dengan keyboard.
+- [ ] Build frontend berhasil dan tidak ada rahasia di repository.
+- [ ] Status mock/integrasi nyata dijelaskan dalam PR; endpoint belum lolos tidak diklaim selesai.
+
+Kriteria demo akhir: ADMIN membuat anggota, akun, kegiatan dan penugasan; ANGGOTA login, mengganti password bila perlu, dan melihat tugas pribadinya. ADMIN mengalokasikan alat, konflik jadwal/stok dapat ditangani; pembatasan akses backend teruji. Alur demo wajib menggunakan backend nyata, bukan mock.
+
+Referensi: [PRD](../planning/PRD.md), [OpenAPI](../api/openapi.yaml), [API Status](../api/API_STATUS.md), [System Architecture](../architecture/SYSTEM_ARCHITECTURE.md), [Integration Guide](INTEGRATION_GUIDE.md) (masih perlu diselaraskan).
+
+Dokumen ini hanya panduan; belum membuat scaffold, memilih library UI final, mengubah endpoint, atau menjalankan frontend/backend. Diagram Mermaid belum dirender dalam audit ini.
