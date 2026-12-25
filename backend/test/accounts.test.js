@@ -65,7 +65,6 @@ beforeEach(() => {
       id: 10,
       fullName: 'Active Member',
       division: 'FOTOGRAFI',
-      phone: '081234567890',
       createdAt: new Date(now - 10_000),
       updatedAt: new Date(now - 10_000),
       assignments: [{
@@ -79,7 +78,6 @@ beforeEach(() => {
       id: 11,
       fullName: 'Upcoming Member',
       division: 'VIDEOGRAFI',
-      phone: '081234567891',
       createdAt: new Date(now - 10_000),
       updatedAt: new Date(now - 10_000),
       assignments: [{
@@ -311,6 +309,37 @@ describe('/api/admin/accounts', () => {
       assert.equal(memberById[10].hasActiveAccount, true);
       assert.equal(memberById[10].upcomingAssignmentsCount, 0);
       assert.equal('assignments' in memberById[10], false);
+      assert.equal('phone' in memberById[10], false);
+      assert.equal('phone' in memberById[11], false);
+      assert.equal(response.body.data.items.find(({ role }) => role === 'ADMIN').member, null);
+      assert.deepEqual(Object.keys(memberById[10]).sort(), [
+        'createdAt',
+        'division',
+        'fullName',
+        'hasActiveAccount',
+        'id',
+        'status',
+        'upcomingAssignmentsCount',
+        'updatedAt',
+      ]);
+    });
+
+    it('selects only schema-supported fields for related members and excludes credentials', async () => {
+      const response = await request(app)
+        .get('/api/admin/accounts')
+        .set('Authorization', authHeader());
+
+      assert.equal(response.status, 200);
+      assert.deepEqual(Object.keys(lastFindManyArgs.select.member.select).sort(), [
+        'assignments',
+        'createdAt',
+        'division',
+        'fullName',
+        'id',
+        'updatedAt',
+      ]);
+      assert.equal('password' in lastFindManyArgs.select, false);
+      assert.equal('passwordHash' in lastFindManyArgs.select, false);
     });
 
     it('applies pagination to the Prisma query', async () => {

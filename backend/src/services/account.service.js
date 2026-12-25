@@ -132,7 +132,6 @@ export function createAccountService({ prisma }) {
             id: true,
             fullName: true,
             division: true,
-            phone: true,
             createdAt: true,
             updatedAt: true,
             assignments: {

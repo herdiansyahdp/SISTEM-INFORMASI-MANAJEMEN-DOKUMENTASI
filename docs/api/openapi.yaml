@@ -11,7 +11,7 @@ info:
 
     Frontend P0 tidak mengimplementasikan konfirmasi/penolakan/progres tugas, notifikasi, atau EventTask sebagai dependency. Tidak ada /assignments/my maupun route notifikasi pada baseline; gunakan /dashboard/me untuk penugasan pribadi. Dokumentasi tidak mengubah backend. Pastikan seed admin, query daftar akun, dan akses penugasan diperbaiki sebelum demonstrasi.
 
-    Semua example adalah data simulasi, bukan kredensial nyata, hasil test, atau ID yang harus di-hardcode. Contoh 200 daftar akun adalah rancangan mock setelah blocker select schema ditangani. Password pada contoh adalah placeholder; jangan gunakan pada akun nyata.
+    Semua example adalah data simulasi, bukan kredensial nyata, hasil test, atau ID yang harus di-hardcode. Contoh 200 daftar akun mengikuti schema target tanpa phone dan bukan bukti pengujian runtime. Password pada contoh adalah placeholder; jangan gunakan pada akun nyata.
 servers:
 - url: http://localhost:3000/api
   description: Pengembangan lokal
@@ -302,7 +302,7 @@ paths:
       operationId: listAccounts
       summary: Mendapatkan daftar akun
       description: |-
-        BLOCKER: query meminta member.phone yang tidak ada pada schema Prisma. Schema 200 mendokumentasikan rancangan response setelah select diselaraskan (tanpa phone), bukan bukti response 200 dapat digunakan saat ini. Gunakan mock sementara. Daftar akun juga mencakup akun ADMIN; tinjau akses target sesuai PRD.
+        PERLU VERIFIKASI: select member.phone yang tidak tersedia telah dihapus dari kode. Schema 200 tetap tanpa phone; gunakan mock sementara sampai hasil GET 200 pada Prisma nyata terverifikasi. Daftar akun juga mencakup akun ADMIN; tinjau akses target sesuai PRD.
 
         Akses aktual: ADMIN. Wajib menyelesaikan perubahan password jika diminta.
 
@@ -3433,7 +3433,7 @@ components:
               type: integer
               minimum: 0
           nullable: true
-      description: Rancangan response daftar setelah ketidaksesuaian select member.phone diperbaiki; belum tervalidasi
+      description: Response daftar tanpa member.phone; perbaikan select telah diterapkan, masih menunggu verifikasi
         runtime. Akun tanpa member memiliki member null.
     Service:
       type: object
