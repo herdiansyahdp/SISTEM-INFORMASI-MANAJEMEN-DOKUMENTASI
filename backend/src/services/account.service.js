@@ -220,6 +220,16 @@ export function createAccountService({ prisma }) {
     },
 
     async updateAccount(id, { isActive, newPassword }) {
+      const target = await prisma.user.findUnique({ where: { id }, select: { role: true } });
+
+      if (!target) {
+        throw new HttpError(404, 'ACCOUNT_NOT_FOUND', 'Akun tidak ditemukan.');
+      }
+
+      if (target.role !== 'ANGGOTA') {
+        throw new HttpError(403, 'FORBIDDEN', 'Akun administrator tidak dapat diubah melalui pengelolaan akun anggota.');
+      }
+
       const data = {};
 
       if (isActive !== undefined) {
@@ -233,7 +243,7 @@ export function createAccountService({ prisma }) {
 
       try {
         return await prisma.user.update({
-          where: { id },
+          where: { id, role: 'ANGGOTA' },
           data,
           select: ACCOUNT_SELECT,
         });

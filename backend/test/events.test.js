@@ -513,7 +513,7 @@ describe('/api/events', () => {
     assert.equal(deleteResponse.body.error.code, 'AUTHENTICATION_REQUIRED');
   });
 
-  it('allows ANGGOTA to read events but forbids mutations with 403', async () => {
+  it('forbids ANGGOTA from managing events', async () => {
     const memberAuth = authHeader('10');
     const listResponse = await request(app).get('/api/events').set('Authorization', memberAuth);
     const createResponse = await request(app).post('/api/events').set('Authorization', memberAuth).send(validInput());
@@ -525,12 +525,26 @@ describe('/api/events', () => {
       .delete(`/api/events/${existingEvent.id}`)
       .set('Authorization', memberAuth);
 
-    assert.equal(listResponse.status, 200);
+    assert.equal(listResponse.status, 403);
+    assert.equal(listResponse.body.error.code, 'FORBIDDEN');
     assert.equal(createResponse.status, 403);
     assert.equal(createResponse.body.error.code, 'FORBIDDEN');
     assert.equal(updateResponse.status, 403);
     assert.equal(updateResponse.body.error.code, 'FORBIDDEN');
     assert.equal(deleteResponse.status, 403);
     assert.equal(deleteResponse.body.error.code, 'FORBIDDEN');
+  });
+
+  it('denies management reads to ANGGOTA and unauthenticated callers', async () => {
+    for (const path of ['/api/events', `/api/events/${existingEvent.id}`]) {
+      const member = await request(app).get(path).set('Authorization', authHeader('10'));
+      assert.equal(member.status, 403);
+      assert.equal(member.body.error.code, 'FORBIDDEN');
+      assert.equal('data' in member.body, false);
+
+      const unauthenticated = await request(app).get(path);
+      assert.equal(unauthenticated.status, 401);
+      assert.equal(unauthenticated.body.error.code, 'AUTHENTICATION_REQUIRED');
+    }
   });
 });

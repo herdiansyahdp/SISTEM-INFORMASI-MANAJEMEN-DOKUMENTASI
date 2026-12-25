@@ -306,7 +306,7 @@ describe('/api/members', () => {
     assert.equal(remove.body.error.code, 'AUTHENTICATION_REQUIRED');
   });
 
-  it('allows ANGGOTA to read members but forbids mutations with 403', async () => {
+  it('forbids ANGGOTA from managing members', async () => {
     const memberAuth = authHeader('100');
     const list = await request(app).get('/api/members').set('Authorization', memberAuth);
     const create = await request(app)
@@ -321,12 +321,26 @@ describe('/api/members', () => {
       .delete('/api/members/5')
       .set('Authorization', memberAuth);
 
-    assert.equal(list.status, 200);
+    assert.equal(list.status, 403);
+    assert.equal(list.body.error.code, 'FORBIDDEN');
     assert.equal(create.status, 403);
     assert.equal(create.body.error.code, 'FORBIDDEN');
     assert.equal(update.status, 403);
     assert.equal(update.body.error.code, 'FORBIDDEN');
     assert.equal(remove.status, 403);
     assert.equal(remove.body.error.code, 'FORBIDDEN');
+  });
+
+  it('denies management reads to ANGGOTA and unauthenticated callers', async () => {
+    for (const path of ['/api/members', `/api/members/5`]) {
+      const member = await request(app).get(path).set('Authorization', authHeader('100'));
+      assert.equal(member.status, 403);
+      assert.equal(member.body.error.code, 'FORBIDDEN');
+      assert.equal('data' in member.body, false);
+
+      const unauthenticated = await request(app).get(path);
+      assert.equal(unauthenticated.status, 401);
+      assert.equal(unauthenticated.body.error.code, 'AUTHENTICATION_REQUIRED');
+    }
   });
 });

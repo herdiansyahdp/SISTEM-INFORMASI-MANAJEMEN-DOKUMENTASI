@@ -130,6 +130,9 @@ beforeEach(() => {
 
     user: {
       findUnique: async ({ where }) => {
+        const target = accounts.find(({ id }) => id === where.id);
+        if (target) return target;
+
         const role = where.id === 99
           ? 'ADMIN'
           : where.id === 100
@@ -210,8 +213,9 @@ beforeEach(() => {
       },
 
       update: async ({ where, data }) => {
+        assert.equal(where.role, 'ANGGOTA');
         const account = accounts.find(
-          ({ id }) => id === where.id,
+          ({ id, role }) => id === where.id && role === where.role,
         );
 
         if (!account) {
@@ -531,6 +535,19 @@ describe('/api/admin/accounts', () => {
   });
 
   describe('PATCH /api/admin/accounts/:id', () => {
+    it('rejects deactivation and password resets targeting ADMIN without changing the account', async () => {
+      const original = structuredClone(accounts[0]);
+      for (const body of [{ isActive: false }, { newPassword: 'new-test-password-123' }]) {
+        const response = await request(app)
+          .patch('/api/admin/accounts/1')
+          .set('Authorization', authHeader())
+          .send(body);
+        assert.equal(response.status, 403);
+        assert.equal(response.body.error.code, 'FORBIDDEN');
+        assert.deepEqual(accounts[0], original);
+      }
+    });
+
     it('allows ADMIN to deactivate an account', async () => {
       const response = await request(app)
         .patch('/api/admin/accounts/2')

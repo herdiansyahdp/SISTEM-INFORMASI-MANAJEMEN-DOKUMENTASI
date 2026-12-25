@@ -9,8 +9,8 @@ export default function membersRouter({ memberService, authenticate }) {
 
   router.use(authenticate, requirePasswordChangeComplete);
 
-  router.get('/', controller.list);
-  router.get('/:id', controller.getById);
+  router.get('/', authorize('ADMIN'), controller.list);
+  router.get('/:id', authorize('ADMIN'), controller.getById);
   router.post('/', authorize('ADMIN'), controller.create);
   router.put('/:id', authorize('ADMIN'), controller.update);
   router.delete('/:id', authorize('ADMIN'), controller.delete);

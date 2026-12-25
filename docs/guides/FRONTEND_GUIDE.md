@@ -116,13 +116,13 @@ Base URL sudah mengandung /api. Path di bawah relatif terhadap base URL. Gunakan
 | Profil / validasi sesi | `GET /auth/me` | data berisi profil; gunakan role dan mustChangePassword. |
 | Ganti password | `PATCH /auth/me/password` | currentPassword dan newPassword, data.message. |
 | Logout | `POST /auth/logout` | Cabut token melalui backend; data.message. |
-| Daftar dan pengelolaan akun | `GET /admin/accounts`, `POST /admin/accounts`, `PATCH /admin/accounts/{id}` | Daftar akun telah lulus pengujian BE-02 dan siap dihubungkan; PATCH perlu review objek target. UI mengelola anggota saja, tanpa mengubah akun ADMIN. |
-| Daftar dan pengelolaan anggota | `GET /members`, `POST /members`, `GET /members/{id}`, `PUT /members/{id}`, `DELETE /members/{id}` | Dua route baca perlu review akses. Status ketersediaan dihitung backend. |
+| Daftar dan pengelolaan akun | `GET /admin/accounts`, `POST /admin/accounts`, `PATCH /admin/accounts/{id}` | Daftar akun telah lulus pengujian BE-02 dan siap dihubungkan; PATCH dibatasi pada akun ANGGOTA, menunggu verifikasi BE-04. UI mengelola anggota saja, tanpa mengubah akun ADMIN. |
+| Daftar dan pengelolaan anggota | `GET /members`, `POST /members`, `GET /members/{id}`, `PUT /members/{id}`, `DELETE /members/{id}` | Dua route baca dibatasi ADMIN, menunggu verifikasi BE-04. Status ketersediaan dihitung backend. |
 | Pilihan layanan kegiatan | `GET /services` | data.items, tanpa pagination. Jangan buat CRUD layanan. |
-| Daftar dan pengelolaan kegiatan | `GET /events`, `POST /events`, `GET /events/{id}`, `PUT /events/{id}`, `DELETE /events/{id}` | Route baca perlu review akses. Gunakan serviceIds saat create/update. |
-| Daftar dan pengelolaan penugasan ADMIN | `GET /assignments`, `POST /assignments`, `GET /assignments/{id}`, `PUT /assignments/{id}`, `DELETE /assignments/{id}` | Daftar/detail kini dibatasi ADMIN dan masih menunggu verifikasi runtime sebelum integrasi final. Pakai mock ADMIN sementara; ANGGOTA tidak menggunakan endpoint global. |
-| Daftar dan pengelolaan peralatan | `GET /equipment`, `POST /equipment`, `GET /equipment/{id}`, `PUT /equipment/{id}`, `DELETE /equipment/{id}` | Route baca perlu review akses. totalQuantity bukan stok tersisa untuk semua jadwal. |
-| Alokasi alat pada detail kegiatan | `GET /events/{eventId}/equipment`, `POST /events/{eventId}/equipment`, `DELETE /events/{eventId}/equipment/{equipmentId}` | GET items tanpa pagination, POST upsert 200 mengganti quantity. Route baca perlu review akses. |
+| Daftar dan pengelolaan kegiatan | `GET /events`, `POST /events`, `GET /events/{id}`, `PUT /events/{id}`, `DELETE /events/{id}` | Route baca dibatasi ADMIN, menunggu verifikasi BE-04. Gunakan serviceIds saat create/update. |
+| Daftar dan pengelolaan penugasan ADMIN | `GET /assignments`, `POST /assignments`, `GET /assignments/{id}`, `PUT /assignments/{id}`, `DELETE /assignments/{id}` | Daftar/detail ADMIN telah lulus BE-03 dan siap dihubungkan; ANGGOTA tidak menggunakan endpoint global. |
+| Daftar dan pengelolaan peralatan | `GET /equipment`, `POST /equipment`, `GET /equipment/{id}`, `PUT /equipment/{id}`, `DELETE /equipment/{id}` | Route baca dibatasi ADMIN, menunggu verifikasi BE-04. totalQuantity bukan stok tersisa untuk semua jadwal. |
+| Alokasi alat pada detail kegiatan | `GET /events/{eventId}/equipment`, `POST /events/{eventId}/equipment`, `DELETE /events/{eventId}/equipment/{equipmentId}` | GET items tanpa pagination, POST upsert 200 mengganti quantity. Route baca dibatasi ADMIN, menunggu verifikasi BE-04. |
 | Dashboard ADMIN | `GET /dashboard/admin` | Terbatas pada field P0. |
 | Dashboard / tugas pribadi ANGGOTA | `GET /dashboard/me` | Terbatas pada upcomingAssignments dan jadwal. Identitas anggota berasal dari sesi, bukan query memberId. |
 
@@ -248,7 +248,7 @@ Gunakan rancangan UI/UX tim sebagai acuan. Tim frontend menentukan detail visual
 | Tahap | Pekerjaan frontend | Dependensi / verifikasi |
 | --- | --- | --- |
 | 1 | Scaffold, layout, routing, login, profil, ganti password, logout | Backend seed dan auth; mock terlebih dahulu jika diperlukan. |
-| 2 | Halaman anggota, akun, katalog layanan | Daftar akun masih terblokir; review akses data dan target akun. |
+| 2 | Halaman anggota, akun, katalog layanan | Daftar akun siap-integrasi; verifikasi akses data dan target akun. |
 | 3 | Kegiatan dan detailnya | Validasi waktu/layanan dan konflik jadwal. |
 | 4 | Penugasan sederhana admin dan tugas pribadi anggota | Perbaikan akses penugasan; /dashboard/me untuk anggota. |
 | 5 | Master peralatan dan alokasi alat | Jalur POST upsert dan 409 persediaan, review akses baca. |

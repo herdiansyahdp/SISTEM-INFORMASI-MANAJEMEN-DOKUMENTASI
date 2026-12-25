@@ -9,7 +9,7 @@ info:
 
     Arti x-status-integrasi: siap-integrasi = pengujian backend runtime terkait telah lulus, frontend dapat menghubungkan sesuai kontrak; kandidat = bentuk kontrak sesuai audit statis, uji runtime sebelum dipakai; perlu-review-akses = data/mutasi aktual perlu pembatasan role/objek; terblokir = masalah implementasi atau keamanan, mock dulu; terbatas = hanya sebagian data sesuai P0; di-luar-p0 = fitur P1. x-role-aktual menunjukkan middleware yang ada, bukan target keamanan. x-role-frontend-p0 adalah acuan penggunaan UI, bukan kontrol akses server. x-error-codes merangkum kode error yang dipetakan di implementasi; error tak tertangani menjadi INTERNAL_SERVER_ERROR.
 
-    Frontend P0 tidak mengimplementasikan konfirmasi/penolakan/progres tugas, notifikasi, atau EventTask sebagai dependency. Tidak ada /assignments/my maupun route notifikasi pada baseline; gunakan /dashboard/me untuk penugasan pribadi. Dokumentasi tidak mengubah backend. Verifikasi seed admin dan query daftar akun telah lulus; pembatasan akses penugasan menunggu pengujian runtime sebelum demonstrasi.
+    Frontend P0 tidak mengimplementasikan konfirmasi/penolakan/progres tugas, notifikasi, atau EventTask sebagai dependency. Tidak ada /assignments/my maupun route notifikasi pada baseline; gunakan /dashboard/me untuk penugasan pribadi. Dokumentasi tidak mengubah backend. Verifikasi seed admin, daftar akun, dan akses penugasan telah lulus; pembatasan data manajemen masih menunggu pengujian runtime.
 
     Semua example adalah data simulasi, bukan kredensial nyata, hasil test, atau ID yang harus di-hardcode. Contoh 200 daftar akun mengikuti schema target tanpa phone dan bukan bukti pengujian runtime. Password pada contoh adalah placeholder; jangan gunakan pada akun nyata.
 servers:
@@ -469,7 +469,7 @@ paths:
       operationId: updateAccount
       summary: Mengubah status akun atau mereset password
       description: |-
-        Minimal satu field. Reset password memicu wajib ganti password. Backend belum membatasi akun target hanya ANGGOTA; UI P0 hanya mengelola akun anggota. Jangan mengubah akun admin melalui alur P0.
+        Minimal satu field. Reset password memicu wajib ganti password. Backend membatasi target hanya ANGGOTA; perubahan status atau reset password akun ADMIN ditolak 403 FORBIDDEN. Tunggu verifikasi runtime BE-04.
 
         Akses aktual: ADMIN. Wajib menyelesaikan perubahan password jika diminta.
 
@@ -550,9 +550,9 @@ paths:
       operationId: listMembers
       summary: Mendapatkan daftar anggota
       description: |-
-        Route baca belum dibatasi ADMIN pada baseline. Frontend P0 hanya menggunakan endpoint ini untuk ADMIN; pembatasan UI bukan solusi keamanan.
+        Route baca dibatasi ADMIN di server. Tunggu verifikasi runtime BE-04 sebelum integrasi nyata.
 
-        Akses aktual: ADMIN, ANGGOTA. Wajib menyelesaikan perubahan password jika diminta.
+        Akses aktual: ADMIN. Wajib menyelesaikan perubahan password jika diminta.
 
         Prioritas P0; integrasi perlu-review-akses. Frontend P0: ADMIN.
 
@@ -561,7 +561,6 @@ paths:
       x-status-integrasi: perlu-review-akses
       x-role-aktual:
       - ADMIN
-      - ANGGOTA
       x-role-frontend-p0:
       - ADMIN
       parameters:
@@ -614,6 +613,7 @@ paths:
         - MUST_CHANGE_PASSWORD
         '403':
         - ACCOUNT_INACTIVE
+        - FORBIDDEN
         '500':
         - INTERNAL_SERVER_ERROR
     post:
@@ -689,16 +689,15 @@ paths:
       operationId: getMember
       summary: Mendapatkan detail anggota
       description: |-
-        Route baca belum dibatasi ADMIN pada baseline. Frontend P0 hanya menggunakan endpoint ini untuk ADMIN; pembatasan UI bukan solusi keamanan.
+        Route baca dibatasi ADMIN di server. Tunggu verifikasi runtime BE-04 sebelum integrasi nyata.
 
-        Akses aktual: ADMIN, ANGGOTA. Wajib menyelesaikan perubahan password jika diminta.
+        Akses aktual: ADMIN. Wajib menyelesaikan perubahan password jika diminta.
 
         Prioritas P0; integrasi perlu-review-akses. Frontend P0: ADMIN.
       x-prioritas: P0
       x-status-integrasi: perlu-review-akses
       x-role-aktual:
       - ADMIN
-      - ANGGOTA
       x-role-frontend-p0:
       - ADMIN
       parameters:
@@ -746,6 +745,7 @@ paths:
         - MUST_CHANGE_PASSWORD
         '403':
         - ACCOUNT_INACTIVE
+        - FORBIDDEN
         '404':
         - MEMBER_NOT_FOUND
         '500':
@@ -944,9 +944,9 @@ paths:
       operationId: listEvents
       summary: Mendapatkan daftar kegiatan
       description: |-
-        Route baca belum dibatasi ADMIN pada baseline. Frontend P0 hanya menggunakan endpoint ini untuk ADMIN; pembatasan UI bukan solusi keamanan.
+        Route baca dibatasi ADMIN di server. Tunggu verifikasi runtime BE-04 sebelum integrasi nyata.
 
-        Akses aktual: ADMIN, ANGGOTA. Wajib menyelesaikan perubahan password jika diminta.
+        Akses aktual: ADMIN. Wajib menyelesaikan perubahan password jika diminta.
 
         Prioritas P0; integrasi perlu-review-akses. Frontend P0: ADMIN.
 
@@ -955,7 +955,6 @@ paths:
       x-status-integrasi: perlu-review-akses
       x-role-aktual:
       - ADMIN
-      - ANGGOTA
       x-role-frontend-p0:
       - ADMIN
       parameters:
@@ -1012,6 +1011,7 @@ paths:
         - MUST_CHANGE_PASSWORD
         '403':
         - ACCOUNT_INACTIVE
+        - FORBIDDEN
         '500':
         - INTERNAL_SERVER_ERROR
     post:
@@ -1095,16 +1095,15 @@ paths:
       operationId: getEvent
       summary: Mendapatkan detail kegiatan
       description: |-
-        Route baca belum dibatasi ADMIN pada baseline. Frontend P0 hanya menggunakan endpoint ini untuk ADMIN; pembatasan UI bukan solusi keamanan.
+        Route baca dibatasi ADMIN di server. Tunggu verifikasi runtime BE-04 sebelum integrasi nyata.
 
-        Akses aktual: ADMIN, ANGGOTA. Wajib menyelesaikan perubahan password jika diminta.
+        Akses aktual: ADMIN. Wajib menyelesaikan perubahan password jika diminta.
 
         Prioritas P0; integrasi perlu-review-akses. Frontend P0: ADMIN.
       x-prioritas: P0
       x-status-integrasi: perlu-review-akses
       x-role-aktual:
       - ADMIN
-      - ANGGOTA
       x-role-frontend-p0:
       - ADMIN
       parameters:
@@ -1156,6 +1155,7 @@ paths:
         - MUST_CHANGE_PASSWORD
         '403':
         - ACCOUNT_INACTIVE
+        - FORBIDDEN
         '404':
         - EVENT_NOT_FOUND
         '500':
@@ -1713,15 +1713,15 @@ paths:
       operationId: listAssignments
       summary: Mendapatkan daftar penugasan
       description: |-
-        PERLU VERIFIKASI: daftar/detail umum kini dibatasi ADMIN dengan middleware authorize. ANGGOTA menggunakan /dashboard/me, bukan endpoint umum meskipun ID milik sendiri. Tunggu pengujian runtime sebelum integrasi nyata.
+        TERVERIFIKASI: daftar/detail umum hanya ADMIN. Pengujian MySQL dua anggota lulus; ANGGOTA menggunakan /dashboard/me, bukan endpoint umum meskipun ID milik sendiri.
 
         Akses aktual: ADMIN. Wajib menyelesaikan perubahan password jika diminta.
 
-        Prioritas P0; integrasi terblokir. Frontend P0: ADMIN.
+        Prioritas P0; integrasi siap-integrasi. Frontend P0: ADMIN.
 
         Query bersifat strict: hanya parameter yang didokumentasikan. (page - 1) × limit tidak boleh melebihi 2147483647.
       x-prioritas: P0
-      x-status-integrasi: terblokir
+      x-status-integrasi: siap-integrasi
       x-role-aktual:
       - ADMIN
       x-role-frontend-p0:
@@ -1881,13 +1881,13 @@ paths:
       operationId: getAssignment
       summary: Mendapatkan detail penugasan
       description: |-
-        PERLU VERIFIKASI: daftar/detail umum kini dibatasi ADMIN dengan middleware authorize. ANGGOTA menggunakan /dashboard/me, bukan endpoint umum meskipun ID milik sendiri. Tunggu pengujian runtime sebelum integrasi nyata.
+        TERVERIFIKASI: daftar/detail umum hanya ADMIN. Pengujian MySQL dua anggota lulus; ANGGOTA menggunakan /dashboard/me, bukan endpoint umum meskipun ID milik sendiri.
 
         Akses aktual: ADMIN. Wajib menyelesaikan perubahan password jika diminta.
 
-        Prioritas P0; integrasi terblokir. Frontend P0: ADMIN.
+        Prioritas P0; integrasi siap-integrasi. Frontend P0: ADMIN.
       x-prioritas: P0
-      x-status-integrasi: terblokir
+      x-status-integrasi: siap-integrasi
       x-role-aktual:
       - ADMIN
       x-role-frontend-p0:
@@ -2105,9 +2105,9 @@ paths:
       operationId: listEquipment
       summary: Mendapatkan daftar peralatan
       description: |-
-        Route baca belum dibatasi ADMIN pada baseline. Frontend P0 hanya menggunakan endpoint ini untuk ADMIN; pembatasan UI bukan solusi keamanan.
+        Route baca dibatasi ADMIN di server. Tunggu verifikasi runtime BE-04 sebelum integrasi nyata.
 
-        Akses aktual: ADMIN, ANGGOTA. Wajib menyelesaikan perubahan password jika diminta.
+        Akses aktual: ADMIN. Wajib menyelesaikan perubahan password jika diminta.
 
         Prioritas P0; integrasi perlu-review-akses. Frontend P0: ADMIN.
 
@@ -2116,7 +2116,6 @@ paths:
       x-status-integrasi: perlu-review-akses
       x-role-aktual:
       - ADMIN
-      - ANGGOTA
       x-role-frontend-p0:
       - ADMIN
       parameters:
@@ -2169,6 +2168,7 @@ paths:
         - MUST_CHANGE_PASSWORD
         '403':
         - ACCOUNT_INACTIVE
+        - FORBIDDEN
         '500':
         - INTERNAL_SERVER_ERROR
     post:
@@ -2248,16 +2248,15 @@ paths:
       operationId: getEquipment
       summary: Mendapatkan detail peralatan
       description: |-
-        Route baca belum dibatasi ADMIN pada baseline. Frontend P0 hanya menggunakan endpoint ini untuk ADMIN; pembatasan UI bukan solusi keamanan.
+        Route baca dibatasi ADMIN di server. Tunggu verifikasi runtime BE-04 sebelum integrasi nyata.
 
-        Akses aktual: ADMIN, ANGGOTA. Wajib menyelesaikan perubahan password jika diminta.
+        Akses aktual: ADMIN. Wajib menyelesaikan perubahan password jika diminta.
 
         Prioritas P0; integrasi perlu-review-akses. Frontend P0: ADMIN.
       x-prioritas: P0
       x-status-integrasi: perlu-review-akses
       x-role-aktual:
       - ADMIN
-      - ANGGOTA
       x-role-frontend-p0:
       - ADMIN
       parameters:
@@ -2305,6 +2304,7 @@ paths:
         - MUST_CHANGE_PASSWORD
         '403':
         - ACCOUNT_INACTIVE
+        - FORBIDDEN
         '404':
         - EQUIPMENT_NOT_FOUND
         '500':
@@ -2452,16 +2452,15 @@ paths:
       operationId: listEventEquipment
       summary: Mendapatkan alokasi alat kegiatan
       description: |-
-        Route baca belum dibatasi ADMIN pada baseline. Frontend P0 hanya menggunakan endpoint ini untuk ADMIN; pembatasan UI bukan solusi keamanan.
+        Route baca dibatasi ADMIN di server. Tunggu verifikasi runtime BE-04 sebelum integrasi nyata.
 
-        Akses aktual: ADMIN, ANGGOTA. Wajib menyelesaikan perubahan password jika diminta.
+        Akses aktual: ADMIN. Wajib menyelesaikan perubahan password jika diminta.
 
         Prioritas P0; integrasi perlu-review-akses. Frontend P0: ADMIN.
       x-prioritas: P0
       x-status-integrasi: perlu-review-akses
       x-role-aktual:
       - ADMIN
-      - ANGGOTA
       x-role-frontend-p0:
       - ADMIN
       parameters:
@@ -2513,6 +2512,7 @@ paths:
         - MUST_CHANGE_PASSWORD
         '403':
         - ACCOUNT_INACTIVE
+        - FORBIDDEN
         '404':
         - EVENT_NOT_FOUND
         '500':
