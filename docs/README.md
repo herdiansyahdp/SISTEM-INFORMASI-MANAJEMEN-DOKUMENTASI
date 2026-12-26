@@ -1,6 +1,6 @@
 # Dokumentasi SIMDOK 
 
-Dokumentasi ini dipangkas agar fokus pada kebutuhan implementasi dan demonstrasi UAS.
+Dokumentasi ini dipangkas agar fokus pada kebutuhan implementasi.
 
 ## Isi
 - `api/openapi.yaml`: referensi kontrak API.
