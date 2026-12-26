@@ -3,13 +3,13 @@
 | Informasi | Keterangan |
 | --- | --- |
 | Versi | 1.0 |
-| Tanggal | 24 Desember 2026 |
+| Tanggal | 26 Desember 2026 |
 | Status | Dokumentasi desain eksisting untuk ditinjau tim |
 | DBMS / ORM | MySQL atau MariaDB / Prisma |
 | Dasar kebutuhan | [PRD v1.1](../planning/PRD.md) — penugasan sederhana |
-| Baseline repository | main pada commit `6fd4fec0d0cc9312f195203f111c89dd3ff0ed32` |
+| Baseline repository | main pada commit `8b5fe5582bd33e521c3bd39d2b752ae4d71084c2` |
 
-Dokumen ini mendeskripsikan desain fisik berdasarkan [schema.prisma](../../backend/prisma/schema.prisma) dan tiga file migrasi SQL yang tercatat di Git. Ini bukan rancangan skema baru, bukan bukti migrasi sudah diterapkan pada database lokal, dan tidak mewajibkan perubahan struktur data.
+Dokumen ini mendeskripsikan desain fisik berdasarkan [schema.prisma](../../backend/prisma/schema.prisma) dan empat file migrasi SQL yang tercatat di Git. Ini bukan rancangan skema baru. Empat migrasi telah diterapkan pada database uji berdasarkan hasil lokal yang tercatat; penerapan pada database pengembangan lain tetap memerlukan verifikasi.
 
 ## 1. Prinsip desain
 
@@ -103,7 +103,7 @@ erDiagram
 
 ERD inti menyederhanakan atribut agar alur P0 mudah dipahami; kolom lengkap terdapat pada kamus data dan ERD lengkap. Relasi EventService secara fisik membolehkan nol baris layanan pada sebuah event, tetapi pembuatan/perubahan event melalui API mengharuskan minimal satu layanan.
 
-### 3.2 ERD lengkap menurut schema
+### 3.2 ERD seluruh relasi dengan atribut terpilih
 
 ```mermaid
 erDiagram
@@ -126,6 +126,8 @@ erDiagram
     USERS {
         int id PK
         int member_id FK, UK "nullable"
+        string session_version "nullable"
+        string session_keeper_jti "nullable"
     }
     REVOKED_TOKENS {
         int id PK
@@ -489,7 +491,7 @@ Contoh hanya menunjukkan field relevan dan bukan SQL insert siap pakai. Jadwal c
 
 Seluruh tabel pada migrasi menggunakan utf8mb4 dengan collation utf8mb4_unicode_ci. Migrasi kedua memiliki UPDATE data yang mengasumsikan akun ID 1 merupakan admin yang sudah ada; pada database kosong tidak ada baris yang dapat diperbarui.
 
-[seed.js](../../backend/prisma/seed.js) melakukan upsert lima kategori layanan dari Division dan mencoba membuat akun awal dari variabel SIMDOK_ADMIN_NAME, SIMDOK_ADMIN_USERNAME, SIMDOK_ADMIN_EMAIL, SIMDOK_ADMIN_PASSWORD jika semuanya diisi. Password di-hash menggunakan bcrypt. **Temuan P0:** create user di seed saat ini tidak menyetel role ADMIN, sehingga pada database baru akun akan memakai default ANGGOTA. Jika akun sudah ada, seed tidak otomatis mengubah role-nya. Ini harus diperbaiki dan diuji pada database uji kosong sebelum demo; jangan mengubah akun yang sudah ada tanpa memastikan identitasnya.
+[seed.js](../../backend/prisma/seed.js) melakukan upsert lima kategori layanan dari Division dan mencoba membuat akun awal dari variabel SIMDOK_ADMIN_NAME, SIMDOK_ADMIN_USERNAME, SIMDOK_ADMIN_EMAIL, SIMDOK_ADMIN_PASSWORD jika semuanya diisi. Password di-hash menggunakan bcrypt. BE-01 menetapkan role ADMIN secara eksplisit dan seed ulang tidak mengubah akun yang sudah ada. Pembuatan dan login admin telah lulus pada database uji baru; BE-07 menambah validasi panjang password awal.
 
 Panduan kerja aman:
 - Gunakan database uji terpisah dan konfigurasi lokal yang benar.
@@ -503,28 +505,28 @@ Panduan kerja aman:
 
 | Prioritas | Temuan berdasarkan kode/schema | Tindakan yang direkomendasikan |
 | --- | --- | --- |
-| P0 | seed.js tidak menetapkan role ADMIN saat membuat admin awal, sementara schema menetapkan default ANGGOTA. | Verifikasi/perbaiki seed dan uji login admin pada database baru. |
-| P0 | account.service.js memilih member.phone; kolom tersebut tidak ada di schema maupun migrasi. | Verifikasi dengan Prisma nyata; selaraskan select dengan schema. Tambah kolom hanya jika kebutuhan bisnis disepakati. |
-| P0 | Assignment umum dibaca tanpa filter kepemilikan. | Pastikan otorisasi berdasarkan memberId dari sesi dan uji dua akun anggota. |
-| P0 | Pemetaan penghapusan terkait akun, EventTask, dan histori telah ditambahkan. | Verifikasi HTTP 409 dan data tetap tersedia pada MySQL uji (BE-06). |
-| P0 | Validasi alokasi dan perubahan stok memakai puncak pemakaian simultan; dashboard merupakan indikasi jadwal yang belum selesai. | Verifikasi beberapa interval yang overlap sebagian dan konflik stok pada MySQL uji (BE-06). |
+| P0 | BE-01 memperbaiki seed role ADMIN dan lulus migrasi/seed/login pada database uji. | Pertahankan seed aman; jangan mereset akun eksisting. |
+| P0 | BE-02 menghapus select member.phone; daftar akun lulus Prisma nyata. | Jangan menambah kolom tanpa kebutuhan bisnis. |
+| P0 | BE-03 membatasi assignment umum ke ADMIN dan dashboard pribadi berdasarkan memberId sesi. | Dua akun anggota terisolasi pada MySQL; pertahankan kebijakan. |
+| P0 | Pemetaan penghapusan terkait akun, EventTask, dan histori telah ditambahkan. | HTTP 409 dan data tetap tersedia pada MySQL uji (BE-06 lulus). |
+| P0 | Validasi alokasi dan perubahan stok memakai puncak pemakaian simultan; dashboard merupakan indikasi jadwal yang belum selesai. | Overlap sebagian, konflik stok dan alokasi paralel telah lulus pada MySQL uji (BE-06). |
 | P1 | Relasi EventTask dengan EventService dan konsistensi Assignment.event_id/event_task_id tidak ditegakkan oleh FK gabungan. | Verifikasi saat mengembangkan workflow P1; jangan memaksakan migrasi tambahan untuk P0. |
 | P1 | Status histori, konfirmasi deadline, dan lifecycle belum terintegrasi penuh. | Pertahankan skema, tunda workflow sampai P0 stabil. |
 
 ## 12. Kriteria verifikasi database
 
-- [ ] schema Prisma valid dan client dapat dibuat ulang.
-- [ ] Semua tiga migrasi tercatat dapat diterapkan pada database uji baru tanpa kehilangan data.
-- [ ] Seed menghasilkan lima layanan serta akun awal dengan role ADMIN yang benar.
+- [x] schema Prisma valid dan client dapat dibuat ulang (BE-07).
+- [x] Tiga migrasi awal diterapkan pada database uji baru (BE-01), migrasi sesi keempat diterapkan secara aditif pada database tersebut (BE-07).
+- [x] Seed menghasilkan katalog layanan dan akun awal dengan role ADMIN yang benar (BE-01).
 - [ ] Satu akun anggota dapat dibuat dan duplikasi member_id ditolak.
 - [ ] Event memiliki layanan valid, dan penugasan member/event tersimpan tanpa mewajibkan eventTaskId.
 - [ ] Penugasan duplikat dan benturan jadwal ditolak.
 - [ ] Pasangan event/equipment unik; alokasi dapat diperbarui dan persediaan yang tidak mencukupi ditolak.
-- [ ] Data tidak hilang ketika penghapusan dengan dependensi ditolak.
-- [ ] Pembatasan kepemilikan baca diuji melalui API, bukan dengan mengandalkan FK.
+- [x] Data tidak hilang ketika penghapusan dengan dependensi ditolak (BE-06).
+- [x] Pembatasan kepemilikan assignment diuji melalui API (BE-03); verifikasi manajemen BE-04 masih terpisah.
 - [ ] Kontrak API menggunakan field response yang benar; tidak mengasumsikan kolom SQL otomatis tampil.
 
-Status saat dokumen disusun: audit statis terhadap schema, migrasi, seed, dan service. Tidak ada koneksi ke database lokal tim, tidak ada migrasi/seed/pengujian runtime yang dijalankan, dan diagram Mermaid belum dirender di GitHub.
+Status handover: migrasi, seed dan pengujian runtime lokal tercatat pada API Status; tidak ada pengujian tambahan, koneksi database, atau rendering diagram pada PR dokumentasi ini.
 
 ## 13. Referensi internal
 

@@ -46,7 +46,7 @@ Uji server dari terminal lain:
 Invoke-RestMethod http://localhost:3000/api/health
 ```
 
-Health memeriksa respons aplikasi HTTP, bukan koneksi database. Login atau endpoint yang benar-benar membaca database diperlukan untuk memverifikasi akses data. Pada database baru, selesaikan BE-01 dan pastikan role akun awal benar sebelum menguji alur ADMIN.
+Health memeriksa respons aplikasi HTTP, bukan koneksi database. Login atau endpoint yang benar-benar membaca database diperlukan untuk memverifikasi akses data. Pada database baru, BE-01 telah memperbaiki seed; jalankan seluruh migrasi (termasuk sesi BE-07), seed dan generate client, lalu pastikan role akun awal ADMIN sebelum menguji alur.
 
 ### Menjalankan frontend
 
@@ -136,7 +136,7 @@ Frontend dapat mengembangkan layout, navigasi, form, tabel, dan state error sebe
 1. Bentuk tipe dan fixture mengikuti schema serta example OpenAPI, termasuk response error dan nilai nullable.
 2. Gunakan identitas simulasi ADMIN dan minimal dua ANGGOTA. Jangan memakai kredensial atau token asli sebagai fixture.
 3. Pisahkan adapter mock dari HTTP client. Mode mock hanya tersedia untuk pengembangan; tim boleh memilih fixture JSON atau MSW sesuai kebutuhan.
-4. Gunakan mock pada operasi terblokir dan route yang masih perlu review akses. Daftar akun telah lulus BE-02; gunakan schema AccountListItem tanpa phone pada API nyata.
+4. Gunakan mock pada operasi kandidat, terblokir, atau perlu review akses sampai verifikasi lokal. Auth, dashboard, daftar/pembuatan akun, daftar/detail/pembuatan penugasan dan upsert alokasi siap-integrasi lokal sesuai API Status. Tetap gunakan AccountListItem tanpa phone dan sumber ID yang nyata pada satu alur.
 5. Pertahankan konsistensi sumber data satu alur. Jika tabel penugasan masih mock, jangan mengirim mutasi nyata dengan ID mock atau menampilkan daftar mock sebagai hasil mutasi nyata. Pilih mode pada domain/alur yang berkaitan sampai seluruh dependensi siap.
 6. Uji loading, data kosong, validasi, konflik, izin, dan kegagalan jaringan menggunakan mock.
 7. Jika beralih dari auth mock ke auth nyata, bersihkan sesi dan cache simulasi. Token mock tidak boleh dikirim ke backend.
@@ -162,7 +162,7 @@ Urutan berikut mengikuti kebutuhan dan daftar kerja BE-01 sampai BE-08 pada API 
 
 | Tahap | Backend | Frontend | Syarat beralih ke API nyata |
 | --- | --- | --- | --- |
-| 1. Fondasi | Seed admin, autentikasi, password, logout. | HTTP client, AuthProvider, login, guard role. | BE-01 selesai, identitas kedua role dan alur sesi diuji. |
+| 1. Fondasi | Seed admin, autentikasi, password, logout. | HTTP client, AuthProvider, login, guard role. | BE-01 dan BE-07 lulus, identitas kedua role dan lifecycle sesi diuji. |
 | 2. Anggota & akun | CRUD anggota, akun, review akses. | Form dan tabel anggota/akun. | BE-02 dan akses terkait BE-04 terverifikasi. |
 | 3. Kegiatan & layanan | CRUD event dan katalog, validasi jadwal. | Form event dengan serviceIds, jadwal, detail. | Relasi layanan, konflik jadwal, dan izin baca lulus. |
 | 4. Penugasan | CRUD sederhana dan akses assignment. | Form ADMIN, tabel/detail, tugas pribadi ANGGOTA. | BE-03 selesai; akses lintas akun dan konflik jadwal lulus. |

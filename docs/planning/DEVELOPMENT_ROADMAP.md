@@ -11,18 +11,20 @@ Roadmap ini mengarahkan tim menuju MVP SIMDOK dengan penugasan sederhana. Fokus 
 - Jangan melakukan migrasi destruktif, refaktor besar, atau perubahan kontrak sepihak.
 - Roadmap berbasis hasil dan dependensi, bukan tenggat tetap. Estimasi waktu disepakati tim setelah memeriksa kapasitas serta kondisi lingkungan pengembangan.
 
-## 2. Kondisi awal
+## 2. Kondisi handover
 
-| Bagian | Status pada 25 Desember 2026 |
+| Bagian | Status pada 26 Desember 2026 |
 | --- | --- |
-| Backend | Implementasi modul inti tersedia pada main; masih terdapat blocker dan kebutuhan verifikasi. |
+| Backend | Modul inti tersedia dan perbaikan BE-01–BE-07 telah diimplementasikan; BE-04 menunggu bukti integrasi MySQL. Handover frontend dapat dimulai menggunakan status per operasi. |
 | Frontend | Belum terdapat folder frontend pada main. React, Vite, dan TypeScript merupakan rencana pengembangan. |
 | Dokumentasi | PRD, arsitektur, desain basis data, kontrak API, status API, serta panduan backend, frontend, dan integrasi telah direvisi. |
-| Verifikasi runtime | Belum ada hasil pengujian runtime yang dipastikan melalui audit dokumentasi. |
+| Verifikasi runtime | Regresi 192 lulus, 0 gagal, 8 integrasi opt-in dilewati; lifecycle autentikasi MySQL 1/1 lulus terpisah, migrasi keempat berhasil. BE-04 dan pengujian ulang integrasi lain ditunda sampai integrasi bersama. |
 
-Baseline: main pada commit `26a50c7000505734c313d67cc6444fee6521a782`. Status kesiapan aktual setiap API mengikuti API Status, bukan keberadaan route atau dokumen saja.
+Baseline: main pada commit `8b5fe5582bd33e521c3bd39d2b752ae4d71084c2`. Status kesiapan aktual setiap API mengikuti API Status, bukan keberadaan route atau dokumen saja.
 
 ## 3. Tahapan pengembangan
+
+Fokus saat handover: mulai scaffold dan integrasi auth/dashboard yang terverifikasi; lanjutkan modul ADMIN dengan mock sampai dependensi API yang masih kandidat atau perlu-review-akses telah diuji. Perbaikan backend selanjutnya dipicu temuan integrasi, bukan perluasan fitur.
 
 Tahap-tahap berikut disusun berdasarkan dependensi. Frontend dapat mengerjakan UI tahap berikutnya menggunakan mock sebelum tahap backend sebelumnya selesai.
 
@@ -68,7 +70,7 @@ Tahap-tahap berikut disusun berdasarkan dependensi. Frontend dapat mengerjakan U
 
 | Backend | Frontend | Bersama |
 | --- | --- | --- |
-| Implementasi dan perbaikan BE-01–BE-07; pengujian aturan bisnis dan otorisasi. | Implementasi UI, mock, state, integrasi per modul, responsivitas. | Sepakati kontrak sebelum perubahan; uji end-to-end; review PR. |
+| Mendampingi integrasi, menyelesaikan verifikasi BE-04 dan operasi kandidat, memperbaiki regresi yang terbukti. | Implementasi UI, mock, state, integrasi per modul, responsivitas. | Sepakati kontrak sebelum perubahan; uji end-to-end; review PR. |
 
 1. Buat branch berdasarkan pekerjaan yang jelas dan gunakan PR untuk review perubahan.
 2. Frontend membaca schema OpenAPI dan status operasi untuk menentukan sumber data mock/nyata. Backend mengutamakan blocker yang menghambat modul yang sedang dikembangkan.
@@ -85,12 +87,12 @@ Panduan praktik: [Backend Guide](../guides/BACKEND_GUIDE.md), [Frontend Guide](.
 - [ ] Blocker BE-01 sampai BE-07 diselesaikan dan operasi P0 yang digunakan telah diverifikasi runtime.
 - [ ] Hak akses dan kepemilikan data diuji melalui HTTP langsung, tidak hanya melalui menu UI.
 - [ ] Alur ADMIN membuat anggota, akun, kegiatan, penugasan dan alokasi alat berjalan dengan data nyata pada database uji.
-- [ ] ANGGOTA dapat login, mengganti password jika diwajibkan, dan melihat tugas pribadinya.
+- [x] Alur API ANGGOTA untuk login, ganti password, dan tugas pribadi terverifikasi (BE-03/05/07); alur UI masih perlu diuji.
 - [ ] Validasi konflik jadwal, duplikasi penugasan, stok peralatan dan relasi berhasil.
 - [ ] Dashboard kedua role, pengujian end-to-end, dan build frontend terverifikasi; tidak ada mock tersembunyi pada alur MVP.
 - [ ] Dokumentasi dan kontrak sesuai perilaku API aktual.
 
-Checklist ini merupakan target penyelesaian. Tandai selesai hanya setelah ada bukti pengujian.
+Checklist ini merupakan target penyelesaian sistem terintegrasi, bukan klaim bahwa semua API dan UI telah lulus. Hasil backend tercatat pada API Status; yang belum dicentang tetap menjadi pekerjaan integrasi.
 
 ## 6. Pengembangan setelah MVP
 
