@@ -123,8 +123,8 @@ Base URL sudah mengandung /api. Path di bawah relatif terhadap base URL. Gunakan
 | Daftar dan pengelolaan penugasan ADMIN | `GET /assignments`, `POST /assignments`, `GET /assignments/{id}`, `PUT /assignments/{id}`, `DELETE /assignments/{id}` | Daftar/detail ADMIN telah lulus BE-03 dan siap dihubungkan; ANGGOTA tidak menggunakan endpoint global. |
 | Daftar dan pengelolaan peralatan | `GET /equipment`, `POST /equipment`, `GET /equipment/{id}`, `PUT /equipment/{id}`, `DELETE /equipment/{id}` | Route baca dibatasi ADMIN, menunggu verifikasi BE-04. totalQuantity bukan stok tersisa untuk semua jadwal. |
 | Alokasi alat pada detail kegiatan | `GET /events/{eventId}/equipment`, `POST /events/{eventId}/equipment`, `DELETE /events/{eventId}/equipment/{equipmentId}` | GET items tanpa pagination, POST upsert 200 mengganti quantity. Route baca dibatasi ADMIN, menunggu verifikasi BE-04. |
-| Dashboard ADMIN | `GET /dashboard/admin` | Terbatas pada field P0: upcomingEventsCount, activeAssignmentsCount, membersByStatus, dan lowStockEquipment; verifikasi runtime BE-05 masih diperlukan. |
-| Dashboard / tugas pribadi ANGGOTA | `GET /dashboard/me` | Terbatas pada upcomingAssignments, activeAssignments dan jadwal. Identitas anggota berasal dari sesi, bukan query memberId. |
+| Dashboard ADMIN | `GET /dashboard/admin` | Siap dihubungkan untuk field P0: upcomingEventsCount, activeAssignmentsCount, membersByStatus, dan lowStockEquipment (BE-05 lulus). |
+| Dashboard / tugas pribadi ANGGOTA | `GET /dashboard/me` | Siap dihubungkan untuk upcomingAssignments, activeAssignments dan jadwal (BE-05 lulus). Identitas anggota berasal dari sesi, bukan query memberId. |
 
 Lihat [API_STATUS.md](../api/API_STATUS.md) untuk status setiap operasi, blocker, dan pekerjaan backend. Semua status kandidat masih perlu uji runtime. Pemetaan ini tidak mengizinkan integrasi nyata pada endpoint yang belum diverifikasi.
 
@@ -209,7 +209,8 @@ Status HTTP saja tidak cukup untuk penanganan 401; periksa error.code agar kewaj
 
 - Gunakan upcomingEventsCount sebagai jumlah kegiatan yang belum selesai (termasuk berlangsung), bukan hanya kegiatan yang mulai di masa depan.
 - Gunakan membersByStatus untuk ringkasan ketersediaan anggota. Bila membutuhkan tabel anggota, gunakan endpoint members pada UI ADMIN setelah review akses.
-- Untuk total penugasan, gunakan pagination.total dari daftar assignment ADMIN. activeAssignmentsCount menghitung penugasan nonterminal yang jadwalnya sedang berlangsung (startTime <= sekarang < endTime); tunggu verifikasi runtime BE-05 sebelum memakai metrik aktif.
+- Untuk total penugasan, gunakan pagination.total dari daftar assignment ADMIN. activeAssignmentsCount menghitung penugasan nonterminal yang jadwalnya sedang berlangsung (startTime <= sekarang < endTime). Metrik P0 telah lulus verifikasi BE-05.
+- Tampilkan pesan error 409 pada penghapusan anggota dengan akun/relasi (MEMBER_HAS_DEPENDENCIES), kegiatan dengan dependensi (EVENT_HAS_DEPENDENCIES), dan penugasan dengan histori (ASSIGNMENT_HAS_HISTORY). Jangan menghapus data dari UI sebelum server mengonfirmasi keberhasilan.
 - Gunakan lowStockEquipment sebagai indikasi alat yang menipis; totalQuantity, peakAllocated, availableQuantity memiliki makna berbeda. Jangan menyatakan stok tersedia pada waktu tertentu tanpa validasi backend.
 - Sediakan aksi cepat membuat kegiatan, anggota, penugasan, peralatan atau alokasi sesuai kebutuhan.
 

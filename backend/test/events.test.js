@@ -47,7 +47,7 @@ let lastRelationCreateMany;
 let deletedEventId;
 
 function resetMutationState() {
-  resourceCounts = { assignments: 0, equipment: 0 };
+  resourceCounts = { assignments: 0, equipment: 0, tasks: 0 };
   eventMissing = false;
   eventUpdateError = null;
   eventDeleteError = null;
@@ -474,6 +474,24 @@ describe('/api/events', () => {
       .delete(`/api/events/${existingEvent.id}`)
       .set('Authorization', authHeader());
 
+    assert.equal(response.status, 409);
+    assert.equal(response.body.error.code, 'EVENT_HAS_DEPENDENCIES');
+    assert.equal(deletedEventId, null);
+  });
+
+  it('returns 409 and preserves an event with an EventTask', async () => {
+    resetMutationState();
+    resourceCounts.tasks = 1;
+    const response = await request(app).delete(`/api/events/${existingEvent.id}`).set('Authorization', authHeader());
+    assert.equal(response.status, 409);
+    assert.equal(response.body.error.code, 'EVENT_HAS_DEPENDENCIES');
+    assert.equal(deletedEventId, null);
+  });
+
+  it('maps a foreign-key restriction during event deletion to HTTP 409', async () => {
+    resetMutationState();
+    eventDeleteError = Object.assign(new Error('foreign key'), { code: 'P2003' });
+    const response = await request(app).delete(`/api/events/${existingEvent.id}`).set('Authorization', authHeader());
     assert.equal(response.status, 409);
     assert.equal(response.body.error.code, 'EVENT_HAS_DEPENDENCIES');
     assert.equal(deletedEventId, null);

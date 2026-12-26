@@ -167,7 +167,7 @@ Urutan berikut mengikuti kebutuhan dan daftar kerja BE-01 sampai BE-08 pada API 
 | 3. Kegiatan & layanan | CRUD event dan katalog, validasi jadwal. | Form event dengan serviceIds, jadwal, detail. | Relasi layanan, konflik jadwal, dan izin baca lulus. |
 | 4. Penugasan | CRUD sederhana dan akses assignment. | Form ADMIN, tabel/detail, tugas pribadi ANGGOTA. | BE-03 selesai; akses lintas akun dan konflik jadwal lulus. |
 | 5. Peralatan | CRUD master, alokasi, overlap dan stok. | Tabel alat dan panel alokasi di detail event. | Upsert, konflik stok dan izin objek lulus. |
-| 6. Dashboard | Verifikasi arti metrik dan scope. | Ringkasan ADMIN dan tugas pribadi. | BE-05 dan scope data teruji. |
+| 6. Dashboard | Verifikasi arti metrik dan scope. | Ringkasan ADMIN dan tugas pribadi. | BE-05 lulus untuk metrik P0 dan scope data. |
 | 7. Uji bersama | Uji integrasi dengan database uji. | Nonaktifkan mock, uji lintas role dan build. | Alur P0 memakai API nyata, tanpa blocker terbuka terkait alur. |
 
 Tidak perlu menunggu EventTask, notifikasi, konfirmasi tugas, riwayat lengkap, atau perubahan progres untuk menyelesaikan P0. Tidak ada route /assignments/my; tugas pribadi diambil melalui GET /dashboard/me.
@@ -192,11 +192,11 @@ Skenario berikut merupakan target pengujian setelah perbaikan yang terkait seles
 | INT-10 | Cocokkan dashboard kedua role dengan fixture kegiatan, anggota, penugasan, dan alokasi. | Ringkasan hanya memakai metrik P0; upcomingAssignments terbatas pada anggota terautentikasi dan kegiatan yang belum berakhir. activeAssignmentsCount dan activeAssignments hanya menghitung penugasan nonterminal yang jadwalnya berlangsung. |
 | INT-11 | Logout, lalu ulangi request dengan token lama. Uji token kedaluwarsa dan akun nonaktif. | Token dicabut ditolak dengan 401 TOKEN_REVOKED; token invalid/kedaluwarsa dan akun nonaktif diperlakukan sesuai kontrak; sesi lama tidak tampil. |
 
-Tambahkan uji paralel assignment dan overlap sebagian pada alokasi peralatan sesuai Backend Guide. Verifikasi pagination, bentuk response, nullable, status HTTP, error.code, dan tidak adanya field sensitif. Lakukan pembersihan fixture pada database khusus uji; jangan menghapus data dari lingkungan bersama tanpa koordinasi.
+Untuk BE-06, uji penghapusan anggota berakun, kegiatan dengan EventTask, dan penugasan berhistori: 409, data terkait tetap ada. Uji alokasi kegiatan yang bersinggungan dengan dua kegiatan lain yang tidak berjalan bersamaan: jumlah yang masih muat pada puncak penggunaan harus diterima. Pertahankan uji paralel assignment dan alokasi sesuai Backend Guide. Verifikasi pagination, bentuk response, nullable, status HTTP, error.code, dan tidak adanya field sensitif. Lakukan pembersihan fixture pada database khusus uji; jangan menghapus data dari lingkungan bersama tanpa koordinasi.
 
 ### Data dashboard yang digunakan
 
-- ADMIN: upcomingEventsCount (termasuk kegiatan berjalan), activeAssignmentsCount (nonterminal, startTime <= sekarang < endTime), membersByStatus dan indikasi lowStockEquipment; total penugasan dari pagination.total daftar ADMIN. Verifikasi metrik aktif melalui BE-05.
+- ADMIN: upcomingEventsCount (termasuk kegiatan berjalan), activeAssignmentsCount (nonterminal, startTime <= sekarang < endTime), membersByStatus dan indikasi lowStockEquipment; total penugasan dari pagination.total daftar ADMIN. Metrik aktif telah terverifikasi melalui BE-05.
 - ANGGOTA: upcomingAssignments dan subset activeAssignments dari /dashboard/me. Gunakan nama dan waktu event; eventTask dapat null. Jangan mengakses detail assignment global untuk mengambil tugas pribadi.
 - Jangan menampilkan tombol konfirmasi, perubahan progres atau indikator notifikasi sebagai fitur yang telah berfungsi.
 

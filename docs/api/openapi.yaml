@@ -828,7 +828,7 @@ paths:
       operationId: deleteMember
       summary: Menghapus anggota
       description: |-
-        Jika masih terhubung dengan akun, foreign key dapat menolak penghapusan; pemetaan error untuk kasus tersebut belum terverifikasi.
+        Penghapusan ditolak 409 bila anggota memiliki riwayat penugasan atau akun terkait (termasuk akun nonaktif); tidak ada penghapusan paksa. Verifikasi MySQL BE-06 masih diperlukan.
 
         Akses aktual: ADMIN. Wajib menyelesaikan perubahan password jika diminta.
 
@@ -879,6 +879,7 @@ paths:
         - MEMBER_NOT_FOUND
         '409':
         - MEMBER_HAS_ASSIGNMENTS
+        - MEMBER_HAS_DEPENDENCIES
         - MEMBER_CONCURRENT_MODIFICATION
         '500':
         - INTERNAL_SERVER_ERROR
@@ -1250,7 +1251,7 @@ paths:
       operationId: deleteEvent
       summary: Menghapus kegiatan
       description: |-
-        Ditolak jika memiliki assignment atau alokasi. FK EventTask juga perlu diuji; penolakan FK yang tidak dipetakan dapat menjadi 500.
+        Ditolak 409 jika kegiatan memiliki penugasan, alokasi peralatan, atau pekerjaan (EventTask). Penolakan FK dipetakan ke EVENT_HAS_DEPENDENCIES.
 
         Akses aktual: ADMIN. Wajib menyelesaikan perubahan password jika diminta.
 
@@ -2044,7 +2045,7 @@ paths:
       operationId: deleteAssignment
       summary: Menghapus penugasan
       description: |-
-        Penghapusan fisik; bukan perubahan status DIBATALKAN. Histori yang mereferensikan assignment dapat menghalangi penghapusan.
+        Penghapusan fisik; bukan perubahan status DIBATALKAN. Penugasan dengan riwayat status tidak dapat dihapus (409 ASSIGNMENT_HAS_HISTORY).
 
         Akses aktual: ADMIN. Wajib menyelesaikan perubahan password jika diminta.
 
@@ -2095,6 +2096,7 @@ paths:
         - ASSIGNMENT_NOT_FOUND
         '409':
         - ASSIGNMENT_ALREADY_EXISTS
+        - ASSIGNMENT_HAS_HISTORY
         - ASSIGNMENT_CONCURRENT_MODIFICATION
         '500':
         - INTERNAL_SERVER_ERROR
@@ -2523,7 +2525,7 @@ paths:
       operationId: allocateEquipment
       summary: Membuat atau memperbarui alokasi alat
       description: |-
-        Upsert; quantity menggantikan jumlah lama. Response 200 untuk create/update, bukan 201. Stok divalidasi terhadap alokasi event lain dengan interval overlap (perhitungan konservatif).
+        Upsert; quantity menggantikan jumlah lama. Response 200 untuk create/update, bukan 201. Stok divalidasi terhadap puncak penggunaan bersamaan pada interval kegiatan, mengecualikan alokasi pasangan event/alat yang sedang diperbarui; interval yang hanya berbagi batas tidak bertumpuk.
 
         Akses aktual: ADMIN. Wajib menyelesaikan perubahan password jika diminta.
 
@@ -2671,9 +2673,9 @@ paths:
 
         Akses aktual: ADMIN. Wajib menyelesaikan perubahan password jika diminta.
 
-        Prioritas P0; integrasi terbatas. Frontend P0: ADMIN.
+        Prioritas P0; integrasi siap-integrasi (field P0 terverifikasi BE-05). Frontend P0: ADMIN.
       x-prioritas: P0
-      x-status-integrasi: terbatas
+      x-status-integrasi: siap-integrasi
       x-role-aktual:
       - ADMIN
       x-role-frontend-p0:
@@ -2737,9 +2739,9 @@ paths:
 
         Akses aktual: ANGGOTA. Wajib menyelesaikan perubahan password jika diminta.
 
-        Prioritas P0; integrasi terbatas. Frontend P0: ANGGOTA.
+        Prioritas P0; integrasi siap-integrasi (field P0 terverifikasi BE-05). Frontend P0: ANGGOTA.
       x-prioritas: P0
-      x-status-integrasi: terbatas
+      x-status-integrasi: siap-integrasi
       x-role-aktual:
       - ANGGOTA
       x-role-frontend-p0:

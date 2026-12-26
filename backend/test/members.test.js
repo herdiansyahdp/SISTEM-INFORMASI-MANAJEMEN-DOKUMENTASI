@@ -10,6 +10,7 @@ let app;
 let members;
 let nextMemberId;
 let deletedMemberId;
+let deleteError;
 let transactionError;
 let lastTransactionOptions;
 let lastFindManyArgs;
@@ -34,7 +35,7 @@ function makeMember(id, fullName, division, eventOffsets = []) {
 function selectedMember(member, select) {
   if (!member) return null;
   if (select?._count) {
-    return { id: member.id, _count: { assignments: member.assignments.length } };
+    return { id: member.id, _count: { assignments: member.assignments.length }, user: member.user ?? null };
   }
   const cutoff = select?.assignments?.where?.event?.is?.endTime?.gt;
   return {
@@ -58,6 +59,7 @@ beforeEach(() => {
   ];
   nextMemberId = 6;
   deletedMemberId = null;
+  deleteError = null;
   transactionError = null;
   lastTransactionOptions = null;
   lastFindManyArgs = null;
@@ -88,6 +90,7 @@ beforeEach(() => {
         return selectedMember(member, select);
       },
       delete: async ({ where }) => {
+        if (deleteError) throw deleteError;
         const index = members.findIndex(({ id }) => id === where.id);
         if (index < 0) throw Object.assign(new Error('record not found'), { code: 'P2025' });
         deletedMemberId = where.id;
@@ -279,6 +282,22 @@ describe('/api/members', () => {
 
     assert.equal(response.status, 409);
     assert.equal(response.body.error.code, 'MEMBER_HAS_ASSIGNMENTS');
+    assert.equal(deletedMemberId, null);
+  });
+
+  it('preserves a member linked to an account, including an inactive account', async () => {
+    members[4].user = { id: 42, isActive: false };
+    const response = await request(app).delete('/api/members/5').set('Authorization', authHeader());
+    assert.equal(response.status, 409);
+    assert.equal(response.body.error.code, 'MEMBER_HAS_DEPENDENCIES');
+    assert.equal(deletedMemberId, null);
+  });
+
+  it('maps a foreign-key restriction during member deletion to HTTP 409', async () => {
+    deleteError = Object.assign(new Error('foreign key'), { code: 'P2003' });
+    const response = await request(app).delete('/api/members/5').set('Authorization', authHeader());
+    assert.equal(response.status, 409);
+    assert.equal(response.body.error.code, 'MEMBER_HAS_DEPENDENCIES');
     assert.equal(deletedMemberId, null);
   });
 

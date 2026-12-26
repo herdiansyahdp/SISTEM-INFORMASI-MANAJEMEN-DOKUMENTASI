@@ -148,12 +148,14 @@ Role ADMIN mengelola data operasional; ANGGOTA mengakses penugasan pribadinya se
 - Perubahan jadwal kegiatan yang telah memiliki penugasan atau alokasi dibatasi oleh aturan service; jangan menonaktifkan mekanisme EVENT_SCHEDULE_LOCKED secara diam-diam.
 - Jangan menambahkan ketergantungan pada EventTask atau perubahan status workflow sebagai syarat membuat penugasan MVP.
 
+- Penolakan penghapusan oleh FK tidak boleh menghapus relasi secara paksa: anggota berakun/relasi mengembalikan MEMBER_HAS_DEPENDENCIES, kegiatan dengan EventTask EVENT_HAS_DEPENDENCIES, penugasan berhistori ASSIGNMENT_HAS_HISTORY (HTTP 409).
+
 ### 5.3 Peralatan
 
 - Master equipment dan alokasi event adalah resource berbeda.
 - Upsert alokasi mengganti jumlah alokasi pada pasangan event/peralatan yang sama, bukan menambahkan jumlah setiap kali request diterima.
 - Validasi ketersediaan berdasarkan jadwal yang bertumpuk, bukan hanya menjumlahkan seluruh alokasi tanpa mempertimbangkan waktu.
-- Uji overlap parsial dan request paralel. Pertahankan mekanisme transaksi yang ada; ketepatan seluruh skenario masih perlu diverifikasi (BE-06).
+- Gunakan puncak penggunaan bersamaan dalam interval `[startTime, endTime)` untuk validasi alokasi, bukan jumlah seluruh event yang bersinggungan. Pertahankan transaksi serializable. Uji overlap parsial dan request paralel; verifikasi MySQL BE-06 masih diperlukan.
 
 ### 5.4 Dashboard
 

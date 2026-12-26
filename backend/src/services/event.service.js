@@ -183,17 +183,17 @@ export function createEventService({ prisma }) {
             where: { id },
             select: {
               id: true,
-              _count: { select: { assignments: true, equipment: true } },
+              _count: { select: { assignments: true, equipment: true, tasks: true } },
             },
           });
           if (!event) {
             throw new HttpError(404, 'EVENT_NOT_FOUND', 'Acara tidak ditemukan.');
           }
-          if (event._count.assignments > 0 || event._count.equipment > 0) {
+          if (event._count.assignments > 0 || event._count.equipment > 0 || event._count.tasks > 0) {
             throw new HttpError(
               409,
               'EVENT_HAS_DEPENDENCIES',
-              'Acara tidak dapat dihapus selama masih memiliki penugasan atau alokasi peralatan.',
+              'Acara tidak dapat dihapus selama masih memiliki penugasan, alokasi peralatan, atau pekerjaan terkait.',
             );
           }
 
@@ -202,6 +202,9 @@ export function createEventService({ prisma }) {
         }, SERIALIZABLE_OPTIONS);
       } catch (error) {
         if (error instanceof HttpError) throw error;
+        if (error?.code === 'P2003') {
+          throw new HttpError(409, 'EVENT_HAS_DEPENDENCIES', 'Acara tidak dapat dihapus selama masih memiliki penugasan, alokasi peralatan, atau pekerjaan terkait.');
+        }
         if (error?.code === 'P2025') {
           throw new HttpError(404, 'EVENT_NOT_FOUND', 'Acara tidak ditemukan.');
         }

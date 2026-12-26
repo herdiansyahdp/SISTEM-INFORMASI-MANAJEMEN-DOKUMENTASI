@@ -259,7 +259,7 @@ Pilihan bentuk endpoint penugasan pribadi ditetapkan ketika menyelaraskan kontra
 - Assignment service memakai transaksi ReadCommitted dan lock baris event/anggota dalam create/update untuk memeriksa data duplikat dan jadwal bertumpang tindih.
 - Event service menggunakan transaksi Serializable saat update/delete. Perubahan waktu kegiatan yang masih memiliki penugasan atau alokasi peralatan ditolak dengan EVENT_SCHEDULE_LOCKED.
 - EventEquipment service menggunakan transaksi Serializable dan lock event. Alokasi dengan pasangan eventId/equipmentId yang sama diperbarui melalui upsert; jumlah tidak ditambahkan otomatis ke alokasi lama.
-- Implementasi alokasi menjumlahkan alokasi kegiatan lain yang jadwalnya overlap. Ini merupakan pembatasan konservatif; ketepatan ketersediaan interval dan konsistensi terhadap metrik peak stock dashboard harus diuji.
+- Implementasi alokasi menghitung puncak penggunaan simultan kegiatan lain pada interval target `[startTime, endTime)`, bukan menjumlahkan seluruh overlap. Upsert mengganti kuantitas lama; verifikasi stock pada MySQL uji melalui BE-06.
 - Frontend menampilkan hasil validasi backend dan tidak menggantikan transaksi ataupun constraint database untuk menjaga integritas.
 
 Detail ERD dan relasi akan dicatat terpisah dalam DATABASE_DESIGN.md. Tidak perlu mengubah schema atau menjalankan migrasi besar hanya karena penyusunan arsitektur ini.
