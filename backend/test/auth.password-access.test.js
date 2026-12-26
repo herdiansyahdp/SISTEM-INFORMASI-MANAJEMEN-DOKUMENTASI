@@ -66,11 +66,14 @@ beforeEach(async () => {
           memberId: user.memberId,
           isActive: user.isActive,
           mustChangePassword: user.mustChangePassword,
+          sessionVersion: user.sessionVersion ?? null,
+          sessionKeeperJti: user.sessionKeeperJti ?? null,
         };
       },
 
       update: async ({ where, data }) => {
-        if (where.id !== userId) {
+        if (where.id !== userId || where.passwordHash !== user.passwordHash
+          || where.sessionVersion !== (user.sessionVersion ?? null) || where.isActive !== user.isActive) {
           throw Object.assign(new Error('Record not found'), {
             code: 'P2025',
           });
@@ -82,10 +85,7 @@ beforeEach(async () => {
       },
     },
 
-    event: {
-      findMany: async () => [],
-      count: async () => 0,
-    },
+    assignment: { findMany: async () => [] },
   };
 
   app = createApp({
@@ -97,6 +97,7 @@ beforeEach(async () => {
 describe('forced password change integration', () => {
   it('blocks business and admin endpoints before password change', async () => {
     const endpoints = [
+      '/api/dashboard/me',
       '/api/events',
       '/api/members',
       '/api/assignments',
@@ -160,19 +161,25 @@ describe('forced password change integration', () => {
     assert.equal(profileResponse.body.data.mustChangePassword, false);
 
     const businessResponse = await request(app)
-      .get('/api/events')
+      .get('/api/dashboard/me')
       .set('Authorization', `Bearer ${originalToken}`);
 
     assert.equal(businessResponse.status, 200);
     assert.equal(businessResponse.body.success, true);
-    assert.deepEqual(businessResponse.body.data.items, []);
+    assert.deepEqual(businessResponse.body.data.upcomingAssignments, []);
+    const otherToken = jwt.sign({}, secret, {
+      subject: String(userId), jwtid: '123e4567-e89b-42d3-a456-426614174556', expiresIn: '5m',
+    });
+    const other = await request(app).get('/api/dashboard/me').set('Authorization', `Bearer ${otherToken}`);
+    assert.equal(other.status, 401);
+    assert.equal(other.body.error.code, 'TOKEN_REVOKED');
   });
 
   it('allows a user whose password change requirement is already cleared', async () => {
     user.mustChangePassword = false;
 
     const response = await request(app)
-      .get('/api/events')
+      .get('/api/dashboard/me')
       .set('Authorization', authHeader());
 
     assert.equal(response.status, 200);

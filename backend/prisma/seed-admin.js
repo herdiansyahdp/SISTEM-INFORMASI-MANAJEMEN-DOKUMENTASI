@@ -37,6 +37,10 @@ export async function seedInitialAdmin({ prisma, env, hashPassword }) {
     return;
   }
 
+  if (Buffer.byteLength(env.SIMDOK_ADMIN_PASSWORD, 'utf8') > 72 || env.SIMDOK_ADMIN_PASSWORD.length < 8) {
+    throw new Error('Initial administrator password must contain at least 8 characters and at most 72 UTF-8 bytes.');
+  }
+
   const passwordHash = await hashPassword(env.SIMDOK_ADMIN_PASSWORD, 12);
   await prisma.user.create({
     data: {

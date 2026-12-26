@@ -72,6 +72,15 @@ describe('seed initial administrator', () => {
     assert.equal(ctx.calls.update.length, 0);
   });
 
+  it('rejects invalid bcrypt password lengths before hashing a new admin password', async () => {
+    for (const password of ['short', 'é'.repeat(37)]) {
+      const ctx = setup();
+      await assert.rejects(seedInitialAdmin({ ...ctx, env: { ...env, SIMDOK_ADMIN_PASSWORD: password } }), /72 UTF-8 bytes/);
+      assert.equal(ctx.calls.hash.length, 0);
+      assert.equal(ctx.calls.create.length, 0);
+    }
+  });
+
   it('does not create or reset the account when the seed is run again', async () => {
     const ctx = setup();
     await seedInitialAdmin({ ...ctx, env });

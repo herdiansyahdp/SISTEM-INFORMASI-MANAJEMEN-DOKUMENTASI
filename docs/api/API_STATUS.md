@@ -68,7 +68,7 @@ Seluruh 39 operasi berikut bersumber dari OpenAPI saat ini. Detail jenis data, k
 | POST | `/members` | ADMIN | ADMIN | kandidat (P0) | Form fullName dan division; setelah 201 refresh daftar. |
 | GET | `/members/{id}` | ADMIN | ADMIN | perlu-review-akses (P0) | Middleware ADMIN telah diterapkan; tunggu verifikasi runtime BE-04. |
 | PUT | `/members/{id}` | ADMIN | ADMIN | kandidat (P0) | PUT fullName/division; tangani 404. |
-| DELETE | `/members/{id}` | ADMIN | ADMIN | kandidat (P0) | Dialog konfirmasi; tangani 409 MEMBER_HAS_ASSIGNMENTS atau MEMBER_HAS_DEPENDENCIES untuk akun terkait/relasi. Tunggu verifikasi BE-06. |
+| DELETE | `/members/{id}` | ADMIN | ADMIN | kandidat (P0) | Dialog konfirmasi; tangani 409 MEMBER_HAS_ASSIGNMENTS atau MEMBER_HAS_DEPENDENCIES untuk akun terkait/relasi. Konflik relasi lulus verifikasi BE-06; penghapusan sukses dengan MySQL masih perlu diuji. |
 
 ### 5. Services
 
@@ -84,7 +84,7 @@ Seluruh 39 operasi berikut bersumber dari OpenAPI saat ini. Detail jenis data, k
 | POST | `/events` | ADMIN | ADMIN | kandidat (P0) | POST dengan serviceIds, waktu ISO 8601; description boleh tidak dikirim. 404 SERVICE_NOT_FOUND. |
 | GET | `/events/{id}` | ADMIN | ADMIN | perlu-review-akses (P0) | Middleware ADMIN telah diterapkan; tunggu verifikasi runtime BE-04. |
 | PUT | `/events/{id}` | ADMIN | ADMIN | kandidat (P0) | PUT penuh; description wajib (boleh null). Ketika masih ada assignment/alokasi, perubahan jadwal bisa 409 EVENT_SCHEDULE_LOCKED. |
-| DELETE | `/events/{id}` | ADMIN | ADMIN | kandidat (P0) | Konfirmasi penghapusan; 409 EVENT_HAS_DEPENDENCIES untuk penugasan, alokasi, atau EventTask. Tunggu verifikasi BE-06. |
+| DELETE | `/events/{id}` | ADMIN | ADMIN | kandidat (P0) | Konfirmasi penghapusan; 409 EVENT_HAS_DEPENDENCIES untuk penugasan, alokasi, atau EventTask. Konflik relasi lulus verifikasi BE-06; penghapusan sukses dengan MySQL masih perlu diuji. |
 
 ### 7. Event Tasks
 
@@ -104,7 +104,7 @@ Seluruh 39 operasi berikut bersumber dari OpenAPI saat ini. Detail jenis data, k
 | POST | `/assignments` | ADMIN | ADMIN | kandidat (P0) | Kirim memberId dan eventId; tangani 409 ASSIGNMENT_ALREADY_EXISTS dan ASSIGNMENT_SCHEDULE_CONFLICT. Tidak mengirim status/eventTaskId. |
 | GET | `/assignments/{id}` | ADMIN | ADMIN | siap-integrasi (P0) | BE-03 lulus: ADMIN 200, ANGGOTA 403 untuk ID sendiri maupun anggota lain. |
 | PUT | `/assignments/{id}` | ADMIN | ADMIN | kandidat (P0) | PUT memberId dan eventId; tangani konflik dan refresh daftar setelah blocker akses selesai. |
-| DELETE | `/assignments/{id}` | ADMIN | ADMIN | kandidat (P0) | Hapus fisik, bukan ubah status DIBATALKAN; 409 ASSIGNMENT_HAS_HISTORY jika punya riwayat status. Tunggu verifikasi BE-06. |
+| DELETE | `/assignments/{id}` | ADMIN | ADMIN | kandidat (P0) | Hapus fisik, bukan ubah status DIBATALKAN; 409 ASSIGNMENT_HAS_HISTORY jika punya riwayat status. Konflik relasi lulus verifikasi BE-06; penghapusan sukses dengan MySQL masih perlu diuji. |
 
 ### 9. Equipment
 
@@ -142,8 +142,8 @@ Urutan berikut adalah rekomendasi pengerjaan sebelum demo, bukan daftar perubaha
 | BE-03 | P0 | Selesai — 19 tes assignment/dashboard dan 1 tes integrasi MySQL dua ANGGOTA lulus pada 25 Desember 2026 (main 2200dc3). | Route umum hanya ADMIN, ANGGOTA menggunakan /dashboard/me dan hanya melihat penugasan sendiri. |
 | BE-04 | P0 | Perbaikan kode — tujuh route baca manajemen dibatasi ADMIN dan PATCH akun hanya menargetkan ANGGOTA; 88 tes regresi lulus. Hasil detail integrasi MySQL belum dicatat. | Uji runtime role ADMIN/ANGGOTA, akses tanpa token, serta larangan perubahan target ADMIN dan perubahan akun ANGGOTA yang sah. |
 | BE-05 | P0 | Selesai — 9 tes dashboard dan 1 tes integrasi MySQL lulus pada 26 Desember 2026 (main 55b63d1). | Metrik P0 mengikuti jadwal, status terminal dikecualikan, scope pengguna dan stok teruji. Field P1 tetap bukan kebutuhan UI. |
-| BE-06 | P0 | Perbaikan kode — penghapusan terkait akun, EventTask, atau histori dipetakan 409; alokasi memakai puncak penggunaan bersamaan. Tes regresi dan integrasi ditambahkan. | Verifikasi kasus relasi Member–User, Event–EventTask, Assignment–History, dan alokasi jadwal. Tidak terjadi kehilangan data; error ditangani sesuai kontrak yang disepakati. |
-| BE-07 | P0 | Validasi dan autentikasi perlu diuji lintas alur. | Pengujian token dicabut/kedaluwarsa, wajib ganti password, reset/nonaktif, izin role, input invalid dan duplikasi/benturan lulus. |
+| BE-06 | P0 | Selesai — 85 tes regresi dan 1 integrasi MySQL lulus pada 26 Desember 2026 (main 629d0ea). | Verifikasi kasus relasi Member–User, Event–EventTask, Assignment–History, dan alokasi jadwal. Tidak terjadi kehilangan data; error ditangani sesuai kontrak yang disepakati. |
+| BE-07 | P0 | Perbaikan kode — versi sesi mencabut token lama setelah reset/perubahan status atau ganti password; token sesi yang mengganti password tetap valid. Batas byte bcrypt dan ID akun diselaraskan. Migrasi tambahan diperlukan. | Pengujian token dicabut/kedaluwarsa, wajib ganti password, reset/nonaktif, izin role, input invalid dan duplikasi/benturan lulus. |
 | BE-08 | P1 | Workflow EventTask, konfirmasi, riwayat, dan notifikasi belum menjadi kebutuhan inti. | Tidak memblokir P0; implementasi lanjutan hanya setelah kesepakatan tim. |
 
 BE-03 menerapkan dan memverifikasi pembatasan route umum ke ADMIN. Pembatasan pada UI saja tidak menyelesaikan risiko akses API. BE-04 mencakup GET /members, GET /members/{id}, GET /events, GET /events/{id}, GET /equipment, GET /equipment/{id}, GET /events/{eventId}/equipment, dan PATCH /admin/accounts/{id}; katalog layanan baca saja tidak wajib bagi ANGGOTA di UI P0.
@@ -189,7 +189,7 @@ Tidak perlu menunggu satu tahap selesai untuk mulai membuat UI tahap berikutnya.
 | 422 | Validasi relasi layanan dengan EventTask (P1). |
 | 500 | Pesan generik dan opsi mencoba kembali yang relevan; jangan menampilkan detail internal. |
 
-Bentuk response ganti password dan logout adalah data.message. Untuk login gunakan data.accessToken dan data.user. Jangan asumsikan semua 401 harus logout, atau semua 409 berisi details.
+Bentuk response ganti password dan logout adalah data.message. Ganti password mempertahankan token sesi saat ini tetapi mencabut sesi lain; reset dan perubahan status akun mencabut seluruh sesi lama. Untuk login gunakan data.accessToken dan data.user. Jangan asumsikan semua 401 harus logout, atau semua 409 berisi details.
 
 ### 5.3 Penggunaan dashboard P0
 
@@ -216,7 +216,7 @@ File test berikut merupakan acuan pengujian. Audit awal belum menjalankan suite 
 
 | Modul | Referensi pengujian | Verifikasi tambahan |
 | --- | --- | --- |
-| Auth | [auth.login](../../backend/test/auth.login.test.js), [auth.password](../../backend/test/auth.password.test.js), [auth.password-access](../../backend/test/auth.password-access.test.js), [auth.middleware](../../backend/test/auth.middleware.test.js), [auth.logout](../../backend/test/auth.logout.test.js), [logout integration](../../backend/test/auth.logout.integration.test.js), [require-password-change](../../backend/test/require-password-change.test.js) | Seed admin pada DB baru; login dua role; password wajib diganti; token dicabut. |
+| Auth | [auth.login](../../backend/test/auth.login.test.js), [auth.password](../../backend/test/auth.password.test.js), [auth.password-access](../../backend/test/auth.password-access.test.js), [auth.middleware](../../backend/test/auth.middleware.test.js), [auth.logout](../../backend/test/auth.logout.test.js), [logout integration](../../backend/test/auth.logout.integration.test.js), [require-password-change](../../backend/test/require-password-change.test.js) | Seed admin pada DB baru; login dua role; password wajib diganti; token dicabut. Uji [auth-lifecycle.integration.test.js](../../backend/test/auth-lifecycle.integration.test.js) dengan SIMDOK_AUTH_LIFECYCLE_DB_TEST=1 pada database lokal berakhiran _test. Pengujian logout terpisah opt-in SIMDOK_AUTH_LOGOUT_DB_TEST=1. |
 | Seed admin | [seed-admin.test.js](../../backend/test/seed-admin.test.js) | Verifikasi migrasi dan seed pada database uji baru, login memperoleh role ADMIN dan seed ulang tidak mengubah akun. |
 | Accounts | [accounts.test.js](../../backend/test/accounts.test.js), [accounts.integration.test.js](../../backend/test/accounts.integration.test.js) | Pengujian BE-02 lulus; ulangi dengan opt-in SIMDOK_ACCOUNT_LIST_DB_TEST=1 pada database lokal berakhiran _test untuk regresi. Review target akun ADMIN tetap BE-04. |
 | Management access | [management-access.integration.test.js](../../backend/test/management-access.integration.test.js) | Uji BE-04 dengan SIMDOK_MANAGEMENT_ACCESS_DB_TEST=1 pada database lokal berakhiran _test. |

@@ -9,15 +9,21 @@ import { prisma } from '../src/config/prisma.js';
 
 const fixture = { memberId: null, eventIds: [] };
 const tokenId = randomUUID();
+const enabled = process.env.SIMDOK_ASSIGNMENT_RACE_DB_TEST === '1';
+let verifiedDatabase = false;
 let authorization;
 
 before(async () => {
+  if (!enabled) return;
+  const db = new URL(process.env.DATABASE_URL);
+  assert.ok(['localhost', '127.0.0.1', '[::1]'].includes(db.hostname) && db.pathname.endsWith('_test'), 'Use an isolated local database ending in _test.');
+  verifiedDatabase = true;
   const username = process.env.SIMDOK_ADMIN_USERNAME?.trim();
   assert.ok(username, 'SIMDOK_ADMIN_USERNAME must be configured for the database concurrency test');
-  const admin = await prisma.user.findUnique({ where: { username }, select: { id: true } });
+  const admin = await prisma.user.findUnique({ where: { username }, select: { id: true, sessionVersion: true } });
   assert.ok(admin, 'configured administrator must exist in the database');
 
-  authorization = `Bearer ${jwt.sign({}, env.JWT_SECRET, {
+  authorization = `Bearer ${jwt.sign({ sv: admin.sessionVersion }, env.JWT_SECRET, {
     subject: String(admin.id),
     jwtid: tokenId,
     expiresIn: '5m',
@@ -53,6 +59,7 @@ before(async () => {
 });
 
 after(async () => {
+  if (!verifiedDatabase) return;
   const cleanupErrors = [];
   const attemptCleanup = async (cleanup) => {
     try {
@@ -79,7 +86,7 @@ after(async () => {
   }
 });
 
-it('serializes concurrent overlapping assignments for the same member in the database', async () => {
+it('serializes concurrent overlapping assignments for the same member in the database', { skip: !enabled }, async () => {
   const [first, second] = await Promise.all(fixture.eventIds.map((eventId) => request(app)
     .post('/api/assignments')
     .set('Authorization', authorization)

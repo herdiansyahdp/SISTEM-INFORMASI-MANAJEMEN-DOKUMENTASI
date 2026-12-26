@@ -3,6 +3,7 @@ import bcrypt from 'bcrypt';
 import jwt from 'jsonwebtoken';
 import { randomUUID } from 'node:crypto';
 import { HttpError } from '../utils/httpError.js';
+import { createSessionState } from '../utils/sessionState.js';
 
 export function createAuthService({ prisma, env }) {
   return {
@@ -21,6 +22,7 @@ export function createAuthService({ prisma, env }) {
           memberId: true,
           isActive: true,
           mustChangePassword: true,
+          sessionVersion: true,
         },
       });
 
@@ -41,7 +43,8 @@ export function createAuthService({ prisma, env }) {
       }
 
       const jti = randomUUID();
-      const token = jwt.sign({}, env.JWT_SECRET, {
+      const token = jwt.sign({ sv: user.sessionVersion ?? null }, env.JWT_SECRET, {
+        algorithm: 'HS256',
         subject: String(user.id),
         jwtid: jti,
         expiresIn: env.JWT_EXPIRES_IN,
@@ -63,7 +66,7 @@ export function createAuthService({ prisma, env }) {
       };
     },
 
-    async changePassword({ userId, currentPassword, newPassword }) {
+    async changePassword({ userId, currentPassword, newPassword, jti, sessionVersion }) {
       const user = await prisma.user.findUnique({
         where: { id: userId },
         select: {
@@ -97,19 +100,20 @@ export function createAuthService({ prisma, env }) {
 
       try {
         await prisma.user.update({
-          where: { id: userId },
+          where: { id: userId, passwordHash: user.passwordHash, isActive: true, sessionVersion },
           data: {
             passwordHash,
             mustChangePassword: false,
+            ...createSessionState(jti),
           },
           select: { id: true },
         });
       } catch (error) {
         if (error?.code === 'P2025') {
           throw new HttpError(
-            404,
-            'ACCOUNT_NOT_FOUND',
-            'Akun tidak ditemukan.',
+            401,
+            'TOKEN_REVOKED',
+            'Sesi sudah berubah. Silakan login kembali.',
           );
         }
 

@@ -47,6 +47,8 @@ model User {
   memberId                Int?                      @unique @map("member_id")
   isActive                Boolean                   @default(true) @map("is_active")
   mustChangePassword      Boolean                   @default(false) @map("must_change_password")
+  sessionVersion          String?                   @map("session_version") @db.VarChar(36)
+  sessionKeeperJti        String?                   @map("session_keeper_jti") @db.VarChar(36)
   member                  Member?                   @relation(fields: [memberId], references: [id], onDelete: Restrict)
   createdAt               DateTime                  @default(now()) @map("created_at")
   updatedAt               DateTime                  @updatedAt @map("updated_at")

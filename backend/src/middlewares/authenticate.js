@@ -3,6 +3,7 @@ import jwt from 'jsonwebtoken';
 import { prisma } from '../config/prisma.js';
 import { env } from '../config/env.js';
 import { HttpError } from '../utils/httpError.js';
+import { isValidSessionVersion, matchesSession } from '../utils/sessionState.js';
 
 const UUID_PATTERN = /^[0-9a-f]{8}-[0-9a-f]{4}-[1-8][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/i;
 
@@ -48,8 +49,10 @@ export function createAuthenticate({ database = prisma, config = env } = {}) {
       && typeof claims.sub === 'string'
       && /^[1-9]\d*$/.test(claims.sub)
       && Number.isSafeInteger(Number(claims.sub))
+      && Number(claims.sub) <= 2_147_483_647
       && typeof claims.jti === 'string'
       && UUID_PATTERN.test(claims.jti)
+      && isValidSessionVersion(claims.sv)
       && Number.isInteger(claims.iat)
       && claims.iat <= now + 60
       && Number.isInteger(claims.exp)
@@ -88,6 +91,8 @@ export function createAuthenticate({ database = prisma, config = env } = {}) {
           memberId: true,
           isActive: true,
           mustChangePassword: true,
+          sessionVersion: true,
+          sessionKeeperJti: true,
         },
       });
 
@@ -107,9 +112,15 @@ export function createAuthenticate({ database = prisma, config = env } = {}) {
         ));
       }
 
-      req.user = user;
+      if (!matchesSession(claims, user)) {
+        return next(new HttpError(401, 'TOKEN_REVOKED', 'Token autentikasi sudah dicabut.'));
+      }
+
+      const { sessionVersion, sessionKeeperJti: _keeper, ...safeUser } = user;
+      req.user = safeUser;
       req.auth = {
         jti: claims.jti,
+        sessionVersion: sessionVersion ?? null,
         expiresAt: new Date(claims.exp * 1000),
       };
 

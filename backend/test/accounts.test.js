@@ -28,6 +28,7 @@ let memberForCreation;
 let existingAccount;
 let createdAccount;
 let createdPasswordHash;
+let createError;
 let prismaMock;
 
 function makeAccount(id, role, member = null, isActive = true) {
@@ -98,6 +99,7 @@ beforeEach(() => {
   existingAccount = null;
   createdAccount = null;
   createdPasswordHash = null;
+  createError = null;
   lastFindManyArgs = null;
   lastCountArgs = null;
 
@@ -178,6 +180,7 @@ beforeEach(() => {
       },
 
       create: async ({ data }) => {
+        if (createError) throw createError;
         createdPasswordHash = data.passwordHash;
 
         createdAccount = {
@@ -499,6 +502,18 @@ describe('/api/admin/accounts', () => {
       );
     });
 
+    it('maps concurrent account relation and member uniqueness violations', async () => {
+      for (const [error, status, code] of [
+        [{ code: 'P2003' }, 404, 'MEMBER_NOT_FOUND'],
+        [{ code: 'P2002', meta: { target: 'users_member_id_key' } }, 409, 'MEMBER_ALREADY_HAS_ACCOUNT'],
+      ]) {
+        createError = Object.assign(new Error('constraint'), error);
+        const response = await request(app).post('/api/admin/accounts').set('Authorization', authHeader()).send(validAccountInput);
+        assert.equal(response.status, status);
+        assert.equal(response.body.error.code, code);
+      }
+    });
+
     it('rejects account creation by ANGGOTA', async () => {
       const response = await request(app)
         .post('/api/admin/accounts')
@@ -559,6 +574,8 @@ describe('/api/admin/accounts', () => {
       assert.equal(response.body.data.id, 2);
       assert.equal(response.body.data.isActive, false);
       assert.equal(accounts[1].isActive, false);
+      assert.ok(accounts[1].sessionVersion);
+      assert.equal(accounts[1].sessionKeeperJti, null);
     });
 
     it('allows ADMIN to reactivate an account', async () => {
@@ -584,6 +601,8 @@ describe('/api/admin/accounts', () => {
       assert.equal(response.status, 200);
       assert.equal(response.body.success, true);
       assert.equal(accounts[1].mustChangePassword, true);
+      assert.ok(accounts[1].sessionVersion);
+      assert.equal(accounts[1].sessionKeeperJti, null);
       assert.ok(accounts[1].passwordHash);
       assert.notEqual(accounts[1].passwordHash, newPassword);
 
@@ -649,6 +668,23 @@ describe('/api/admin/accounts', () => {
 
       assert.equal(response.status, 400);
       assert.equal(response.body.error.code, 'VALIDATION_ERROR');
+    });
+
+    it('rejects temporary passwords above 72 UTF-8 bytes on create and reset, and invalid member IDs', async () => {
+      const longPassword = 'é'.repeat(37);
+      for (const input of [
+        { ...validAccountInput, password: longPassword },
+        { ...validAccountInput, memberId: 2_147_483_648 },
+      ]) {
+        const response = await request(app).post('/api/admin/accounts').set('Authorization', authHeader()).send(input);
+        assert.equal(response.status, 400);
+        assert.equal(response.body.error.code, 'VALIDATION_ERROR');
+        assert.equal(createdAccount, null);
+      }
+      const reset = await request(app).patch('/api/admin/accounts/2').set('Authorization', authHeader()).send({ newPassword: longPassword });
+      assert.equal(reset.status, 400);
+      assert.equal(reset.body.error.code, 'VALIDATION_ERROR');
+      assert.equal(accounts[1].sessionVersion, undefined);
     });
 
     it('rejects a password shorter than eight characters', async () => {

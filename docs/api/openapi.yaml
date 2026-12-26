@@ -196,7 +196,7 @@ paths:
       operationId: changePassword
       summary: Mengubah password sendiri
       description: |-
-        INVALID_CURRENT_PASSWORD bukan sesi kedaluwarsa. Setelah sukses, panggil GET /auth/me untuk memperbarui mustChangePassword.
+        INVALID_CURRENT_PASSWORD bukan sesi kedaluwarsa. Setelah sukses, token yang sedang digunakan tetap valid; sesi lain dicabut. Panggil GET /auth/me untuk memperbarui mustChangePassword. Jika sesi berubah bersamaan, 401 TOKEN_REVOKED dan login ulang.
 
         Akses aktual: ADMIN, ANGGOTA. Dapat diakses walaupun mustChangePassword=true (dengan token valid).
 
@@ -469,7 +469,7 @@ paths:
       operationId: updateAccount
       summary: Mengubah status akun atau mereset password
       description: |-
-        Minimal satu field. Reset password memicu wajib ganti password. Backend membatasi target hanya ANGGOTA; perubahan status atau reset password akun ADMIN ditolak 403 FORBIDDEN. Tunggu verifikasi runtime BE-04.
+        Minimal satu field. Reset password memicu wajib ganti password. Reset atau perubahan status mencabut seluruh sesi lama; aktivasi ulang tidak menghidupkan token lama. Backend membatasi target hanya ANGGOTA; perubahan status atau reset password akun ADMIN ditolak 403 FORBIDDEN. Tunggu verifikasi runtime BE-04.
 
         Akses aktual: ADMIN. Wajib menyelesaikan perubahan password jika diminta.
 
@@ -3257,6 +3257,7 @@ components:
         memberId:
           type: integer
           minimum: 1
+          maximum: 2147483647
           description: Validator memakai coercion; kirim integer JSON yang valid pada Prisma Int.
         username:
           type: string
@@ -3273,8 +3274,7 @@ components:
           maxLength: 72
           format: password
           writeOnly: true
-          description: Validator saat ini membatasi panjang string 72; gunakan maksimal 72 byte UTF-8 agar aman
-            untuk bcrypt.
+          description: Maksimal 72 byte UTF-8, divalidasi backend sebelum hashing bcrypt.
       additionalProperties: false
       example:
         memberId: 1
@@ -3292,8 +3292,7 @@ components:
           maxLength: 72
           format: password
           writeOnly: true
-          description: Validator saat ini membatasi panjang string 72; gunakan maksimal 72 byte UTF-8 agar aman
-            untuk bcrypt.
+          description: Maksimal 72 byte UTF-8, divalidasi backend sebelum hashing bcrypt.
       additionalProperties: false
       minProperties: 1
       example:
