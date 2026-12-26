@@ -1,4 +1,4 @@
-# SIMDOK — Roadmap Penyelesaian UAS
+# SIMDOK — Roadmap 
 
 ## Prinsip
 
@@ -33,7 +33,7 @@ Kerjakan yang diperlukan agar aplikasi berfungsi dan siap didemonstrasikan. Jang
 
 **Hasil:** alur utama aplikasi dapat digunakan dari frontend.
 
-## Tahap 4 — Pengujian dan Demo UAS
+## Tahap 4 — Pengujian dan Demo 
 
 - Uji alur ADMIN membuat kegiatan dan penugasan.
 - Uji anggota melihat penugasan.
@@ -42,9 +42,9 @@ Kerjakan yang diperlukan agar aplikasi berfungsi dan siap didemonstrasikan. Jang
 - Siapkan data contoh dan akun demo.
 - Siapkan urutan demonstrasi dan dokumentasi singkat.
 
-**Hasil:** aplikasi stabil untuk demonstrasi UAS.
+**Hasil:** aplikasi stabil untuk demonstrasi.
 
-## Di luar Fokus UAS
+## Di luar Fokus
 
 Fitur berikut tidak perlu dikerjakan kecuali memang diwajibkan dosen atau diperlukan oleh alur aplikasi:
 - Notifikasi dan reminder otomatis yang kompleks.
