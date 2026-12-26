@@ -22,7 +22,7 @@ SIMDOK bertujuan menyediakan satu aplikasi web untuk membantu admin mengelola ke
 - Frontend dan backend dapat dikembangkan secara paralel berdasarkan kontrak API yang disepakati.
 - Alur utama ADMIN dan ANGGOTA dapat didemonstrasikan dengan data uji yang tersimpan di database.
 
-Keberhasilan UAS diukur melalui pemenuhan kriteria penerimaan P0 pada bagian 5 dan pengujian bersama pada bagian 10, bukan jumlah fitur tambahan.
+Keberhasilan diukur melalui pemenuhan kriteria penerimaan P0 pada bagian 5 dan pengujian bersama pada bagian 10, bukan jumlah fitur tambahan.
 
 ## 3. Pengguna dan hak akses
 
@@ -43,7 +43,7 @@ Matriks ini adalah target kebutuhan, bukan klaim bahwa seluruh pembatasan akses 
 
 ## 4. Ruang lingkup dan prioritas
 
-### P0 — Wajib untuk demonstrasi UAS
+### P0 — Wajib untuk demonstrasi
 
 Autentikasi, manajemen akun anggota, manajemen anggota, katalog layanan baca saja, manajemen kegiatan, penugasan sederhana, ketersediaan anggota, master peralatan, alokasi peralatan, dashboard kedua role, integrasi frontend–backend, dan pengujian alur inti.
 
@@ -56,7 +56,7 @@ Autentikasi, manajemen akun anggota, manajemen anggota, katalog layanan baca saj
 
 CRUD EventTask dan sebagian struktur workflow sudah ada di backend. Tidak perlu menghapusnya; namun frontend P0 tidak wajib bergantung pada workflow tersebut.
 
-### P2 — Di luar ruang lingkup UAS saat ini
+### P2 — Di luar ruang lingkup saat ini
 
 - Notifikasi, reminder otomatis, dan notifikasi real-time.
 - Workflow persetujuan dan histori audit yang kompleks.
