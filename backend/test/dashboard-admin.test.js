@@ -84,7 +84,12 @@ beforeEach(() => {
     event: { count: async () => state.upcomingEventsCount },
     assignment: {
       count: async ({ where }) => {
-        if (Array.isArray(where?.status?.in)) return state.activeAssignmentsCount;
+        if (where?.event?.is) {
+          assert.deepEqual(where.status.notIn, ['DITOLAK', 'DIBATALKAN', 'SELESAI']);
+          assert.ok(where.event.is.startTime.lte instanceof Date);
+          assert.equal(where.event.is.startTime.lte, where.event.is.endTime.gt);
+          return state.activeAssignmentsCount;
+        }
         if (where?.status === 'MENUNGGU_KONFIRMASI') return state.pendingConfirmationsCount;
         if (where?.status === 'DITOLAK') return state.rejectedAssignmentsCount;
         return 0;

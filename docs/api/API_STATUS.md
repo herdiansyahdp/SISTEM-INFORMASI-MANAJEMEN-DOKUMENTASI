@@ -128,8 +128,8 @@ Seluruh 39 operasi berikut bersumber dari OpenAPI saat ini. Detail jenis data, k
 
 | Method | Path | Role aktual | UI P0 | Status | Tindakan / catatan |
 | --- | --- | --- | --- | --- | --- | --- |
-| GET | `/dashboard/admin` | ADMIN | ADMIN | terbatas (P0) | Gunakan upcomingEventsCount, membersByStatus, indikasi lowStockEquipment. Jangan tampilkan metrik konfirmasi/personel atau activeAssignmentsCount sebagai hitungan tugas berdasarkan jadwal. |
-| GET | `/dashboard/me` | ANGGOTA | ANGGOTA | terbatas (P0) | Gunakan upcomingAssignments (penugasan nonterminal dengan event.endTime > sekarang), jadwal, detail yang tersedia dalam item. Jangan tampilkan tombol terima/tolak atau notifikasi; jangan gunakan daftar global. |
+| GET | `/dashboard/admin` | ADMIN | ADMIN | terbatas (P0) | Gunakan upcomingEventsCount, activeAssignmentsCount (nonterminal dan jadwal berlangsung), membersByStatus, indikasi lowStockEquipment. Metrik konfirmasi/personel tetap P1; tunggu verifikasi runtime BE-05. |
+| GET | `/dashboard/me` | ANGGOTA | ANGGOTA | terbatas (P0) | Gunakan upcomingAssignments (penugasan nonterminal dengan event.endTime > sekarang), activeAssignments (subset jadwal berlangsung), jadwal dan detail item. Tunggu verifikasi runtime BE-05. Jangan tampilkan tombol terima/tolak atau notifikasi; jangan gunakan daftar global. |
 
 ## 3. Blocker dan pekerjaan prioritas backend
 
@@ -140,8 +140,8 @@ Urutan berikut adalah rekomendasi pengerjaan sebelum demo, bukan daftar perubaha
 | BE-01 | P0 | Selesai — 7 unit test lulus; migrasi dan seed pada database MySQL uji baru berhasil, akun ADMIN aktif, login 200 sebelum/sesudah seed ulang; ID, jumlah akun dan updatedAt tidak berubah. | Database uji baru setelah migrasi dan seed mempunyai admin yang benar; login memperoleh role ADMIN; tidak mengubah akun lain tanpa verifikasi. |
 | BE-02 | P0 | Selesai — select member.phone dihapus; 27/27 tes akun dan 1/1 integrasi MySQL lulus pada 25 Desember 2026 (main 8b76f69). | Perbaiki select berdasarkan schema yang disepakati; GET 200 aktual, pagination dan AccountListItem (tanpa phone) sesuai kontrak, tanpa password hash; uji pada Prisma nyata. |
 | BE-03 | P0 | Selesai — 19 tes assignment/dashboard dan 1 tes integrasi MySQL dua ANGGOTA lulus pada 25 Desember 2026 (main 2200dc3). | Route umum hanya ADMIN, ANGGOTA menggunakan /dashboard/me dan hanya melihat penugasan sendiri. |
-| BE-04 | P0 | Perbaikan kode — tujuh route baca manajemen dibatasi ADMIN dan PATCH akun hanya menargetkan ANGGOTA; tes regresi dan integrasi ditambah. | Uji runtime role ADMIN/ANGGOTA, akses tanpa token, serta larangan perubahan target ADMIN dan perubahan akun ANGGOTA yang sah. |
-| BE-05 | P0 | Metrik dashboard sebagian masih berbasis workflow P1. | P0 hanya menampilkan metrik yang dapat diartikan secara benar; jika kontrak/dashboard disederhanakan, dokumentasikan field yang berubah dan sinkronkan frontend. |
+| BE-04 | P0 | Perbaikan kode — tujuh route baca manajemen dibatasi ADMIN dan PATCH akun hanya menargetkan ANGGOTA; 88 tes regresi lulus. Hasil detail integrasi MySQL belum dicatat. | Uji runtime role ADMIN/ANGGOTA, akses tanpa token, serta larangan perubahan target ADMIN dan perubahan akun ANGGOTA yang sah. |
+| BE-05 | P0 | Metrik aktif ADMIN dan ANGGOTA diselaraskan dengan interval jadwal; field P1 tetap dipertahankan. | Verifikasi batas waktu, status terminal, scope pengguna dan metrik pada MySQL uji. |
 | BE-06 | P0 | FK dapat menolak penghapusan, beberapa kasus belum dipetakan ke respons konflik; perhitungan persediaan juga perlu uji overlap parsial. | Verifikasi kasus relasi Member–User, Event–EventTask, Assignment–History, dan alokasi jadwal. Tidak terjadi kehilangan data; error ditangani sesuai kontrak yang disepakati. |
 | BE-07 | P0 | Validasi dan autentikasi perlu diuji lintas alur. | Pengujian token dicabut/kedaluwarsa, wajib ganti password, reset/nonaktif, izin role, input invalid dan duplikasi/benturan lulus. |
 | BE-08 | P1 | Workflow EventTask, konfirmasi, riwayat, dan notifikasi belum menjadi kebutuhan inti. | Tidak memblokir P0; implementasi lanjutan hanya setelah kesepakatan tim. |
@@ -193,7 +193,7 @@ Bentuk response ganti password dan logout adalah data.message. Untuk login gunak
 
 ### 5.3 Penggunaan dashboard P0
 
-- ADMIN: gunakan upcomingEventsCount (event belum selesai, termasuk berlangsung), membersByStatus, dan lowStockEquipment sebagai indikasi stok. Untuk total penugasan, gunakan pagination.total dari daftar admin setelah BE-03 selesai. Jangan menyamakan activeAssignmentsCount dengan jumlah tugas aktif berdasarkan jadwal.
+- ADMIN: gunakan upcomingEventsCount (event belum selesai, termasuk berlangsung), activeAssignmentsCount (penugasan nonterminal dengan startTime <= sekarang < endTime), membersByStatus, dan lowStockEquipment sebagai indikasi stok. Untuk total penugasan, gunakan pagination.total dari daftar admin. Verifikasi runtime BE-05 sebelum integrasi metrik aktif.
 - ANGGOTA: gunakan upcomingAssignments dan setiap item.event untuk jadwal pribadi. Klasifikasi sedang berlangsung/mendatang melalui interval waktu bila dibutuhkan UI. Daftar ini tidak mencakup riwayat lengkap; jangan membuat klaim riwayat selesai.
 - Jangan menampilkan pendingConfirmations, rejectedAssignmentsCount, tugas pengganti, tombol terima/tolak, progres status, recentNotifications, atau unreadCount sebagai fitur aktif P0.
 
@@ -225,7 +225,7 @@ File test berikut merupakan acuan pengujian. Audit awal belum menjalankan suite 
 | Events | [events.test.js](../../backend/test/events.test.js) | FK EventTask; update waktu terkunci; akses baca. |
 | Assignments | [assignments.test.js](../../backend/test/assignments.test.js), [assignments.integration.test.js](../../backend/test/assignments.integration.test.js), [assignment-access.integration.test.js](../../backend/test/assignment-access.integration.test.js) | BE-03 lulus; uji ulang akses dua anggota dengan SIMDOK_ASSIGNMENT_ACCESS_DB_TEST=1 pada database lokal berakhiran _test; uji konkurensi terpisah. |
 | Equipment | [equipment.test.js](../../backend/test/equipment.test.js), [event-equipment.test.js](../../backend/test/event-equipment.test.js) | Overlap parsial, role baca, dan perbedaan metrik stok. |
-| Dashboard | [dashboard-admin.test.js](../../backend/test/dashboard-admin.test.js), [dashboard-member.test.js](../../backend/test/dashboard-member.test.js) | Verifikasi tampilan P0 dan isolasi anggota. |
+| Dashboard | [dashboard-admin.test.js](../../backend/test/dashboard-admin.test.js), [dashboard-member.test.js](../../backend/test/dashboard-member.test.js) | [dashboard-metrics.test.js](../../backend/test/dashboard-metrics.test.js) menguji batas interval; [dashboard.integration.test.js](../../backend/test/dashboard.integration.test.js) opt-in SIMDOK_DASHBOARD_DB_TEST=1 pada database lokal berakhiran _test untuk verifikasi metrik P0 dan isolasi anggota. |
 | EventTask (P1) | [event-tasks.test.js](../../backend/test/event-tasks.test.js) | Pertahankan test; tidak memblokir frontend P0. |
 
 ## 8. Aturan perubahan status dan kriteria siap digunakan
