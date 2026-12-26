@@ -137,6 +137,28 @@ describe('GET /api/dashboard/me', () => {
     assert.equal(data.unreadCount, 0);
   });
 
+  it('uses the event schedule rather than workflow status for active assignments', async () => {
+    const now = Date.now();
+    assignments = [
+      { ...assignments[0], id: 11, eventTaskId: null, eventTask: null, status: 'MENUNGGU_KONFIRMASI',
+        event: { ...assignments[0].event, startTime: new Date(now - 60_000), endTime: new Date(now + 60_000) } },
+      { ...assignments[0], id: 12, status: 'DITERIMA' },
+      { ...assignments[1], id: 13, status: 'BERJALAN',
+        event: { ...assignments[1].event, startTime: new Date(now - 120_000), endTime: new Date(now - 60_000) } },
+      { ...assignments[1], id: 14, status: 'DIBATALKAN' },
+      assignments[2],
+    ];
+
+    const response = await request(app)
+      .get('/api/dashboard/me')
+      .set('Authorization', authHeader('2'));
+
+    assert.equal(response.status, 200);
+    assert.deepEqual(response.body.data.upcomingAssignments.map(({ id }) => id), [11, 12]);
+    assert.deepEqual(response.body.data.activeAssignments.map(({ id }) => id), [11]);
+    assert.equal(response.body.data.activeAssignments[0].eventTask, null);
+  });
+
   it('handles member with no assignments cleanly', async () => {
     assignments = [];
     const response = await request(app)

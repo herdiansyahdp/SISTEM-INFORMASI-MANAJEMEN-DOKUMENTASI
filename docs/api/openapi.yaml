@@ -2667,7 +2667,7 @@ paths:
       operationId: getAdminDashboard
       summary: Mendapatkan ringkasan dashboard ADMIN
       description: |-
-        Response aktual memuat metrik workflow P1. P0 gunakan upcomingEventsCount, membersByStatus, dan indikasi lowStockEquipment; jangan gunakan activeAssignmentsCount sebagai hitungan jadwal, atau metrik konfirmasi/personel sebagai progres. Untuk total assignment gunakan pagination.total dari daftar admin setelah blocker akses diperbaiki.
+        P0 gunakan upcomingEventsCount, activeAssignmentsCount (penugasan nonterminal pada event yang sedang berlangsung), membersByStatus, dan indikasi lowStockEquipment. Metrik konfirmasi/personel tetap tersedia sebagai field P1, bukan progres P0. Untuk total assignment gunakan pagination.total dari daftar admin.
 
         Akses aktual: ADMIN. Wajib menyelesaikan perubahan password jika diminta.
 
@@ -2696,7 +2696,7 @@ paths:
                 success: true
                 data:
                   upcomingEventsCount: 1
-                  activeAssignmentsCount: 1
+                  activeAssignmentsCount: 0
                   pendingConfirmationsCount: 1
                   rejectedAssignmentsCount: 0
                   tasksNeedingReplacementCount: 0
@@ -2733,7 +2733,7 @@ paths:
       operationId: getMemberDashboard
       summary: Mendapatkan dashboard anggota pribadi
       description: |-
-        memberId dari sesi; tidak menerima memberId dari query. Gunakan upcomingAssignments serta jadwal event untuk P0, bukan tombol konfirmasi, workflow status, riwayat atau notifikasi. Jika memberId tidak ada, service menghasilkan array kosong dan unreadCount 0.
+        memberId dari sesi; tidak menerima memberId dari query. Gunakan upcomingAssignments, activeAssignments serta jadwal event untuk P0, bukan tombol konfirmasi, workflow status, riwayat atau notifikasi. Jika memberId tidak ada, service menghasilkan array kosong dan unreadCount 0.
 
         Akses aktual: ANGGOTA. Wajib menyelesaikan perubahan password jika diminta.
 
@@ -4271,8 +4271,8 @@ components:
         activeAssignmentsCount:
           type: integer
           minimum: 0
-          description: Jumlah berdasarkan status workflow, bukan jadwal. Jangan tampilkan sebagai jumlah tugas aktif
-            P0.
+          description: Jumlah penugasan nonterminal dengan event.startTime <= sekarang < event.endTime.
+            Tidak termasuk status DITOLAK, DIBATALKAN, atau SELESAI.
         pendingConfirmationsCount:
           type: integer
           minimum: 0
@@ -4313,7 +4313,7 @@ components:
             pada jadwal tertentu. Tampilkan sebagai indikasi saja.
       example:
         upcomingEventsCount: 1
-        activeAssignmentsCount: 1
+        activeAssignmentsCount: 0
         pendingConfirmationsCount: 1
         rejectedAssignmentsCount: 0
         tasksNeedingReplacementCount: 0
@@ -4419,8 +4419,8 @@ components:
           type: array
           items:
             $ref: '#/components/schemas/MemberDashboardAssignment'
-          description: Status DITERIMA atau BERJALAN tanpa filter interval; bukan daftar tugas aktif berdasarkan
-            jadwal P0.
+          description: Penugasan pribadi nonterminal dengan event.startTime <= sekarang < event.endTime.
+            Subset dari upcomingAssignments.
         recentNotifications:
           type: array
           maxItems: 0

@@ -56,6 +56,8 @@ function computePeakUsage(allocations) {
   return max;
 }
 
+const TERMINAL_ASSIGNMENT_STATUSES = ['DITOLAK', 'DIBATALKAN', 'SELESAI'];
+
 export function createDashboardService({ prisma, clock = () => new Date() }) {
   return {
     async getAdminDashboard() {
@@ -72,7 +74,10 @@ export function createDashboardService({ prisma, clock = () => new Date() }) {
       ] = await Promise.all([
         prisma.event.count({ where: { endTime: { gt: now } } }),
         prisma.assignment.count({
-          where: { status: { in: ['MENUNGGU_KONFIRMASI', 'DITERIMA', 'BERJALAN'] } },
+          where: {
+            status: { notIn: TERMINAL_ASSIGNMENT_STATUSES },
+            event: { is: { startTime: { lte: now }, endTime: { gt: now } } },
+          },
         }),
         prisma.assignment.count({ where: { status: 'MENUNGGU_KONFIRMASI' } }),
         prisma.assignment.count({ where: { status: 'DITOLAK' } }),
@@ -233,15 +238,12 @@ export function createDashboardService({ prisma, clock = () => new Date() }) {
         if (assignment.status === 'MENUNGGU_KONFIRMASI') {
           pendingConfirmations.push(assignment);
         }
-        if (assignment.status === 'DITERIMA' || assignment.status === 'BERJALAN') {
-          activeAssignments.push(assignment);
-        }
-        const isTerminal =
-          assignment.status === 'DITOLAK'
-          || assignment.status === 'DIBATALKAN'
-          || assignment.status === 'SELESAI';
+        const isTerminal = TERMINAL_ASSIGNMENT_STATUSES.includes(assignment.status);
         if (!isTerminal && assignment.event && new Date(assignment.event.endTime) > now) {
           upcomingAssignments.push(assignment);
+          if (new Date(assignment.event.startTime) <= now) {
+            activeAssignments.push(assignment);
+          }
         }
       }
 

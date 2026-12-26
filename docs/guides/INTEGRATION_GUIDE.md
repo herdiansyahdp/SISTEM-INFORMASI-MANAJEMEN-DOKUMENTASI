@@ -189,15 +189,15 @@ Skenario berikut merupakan target pengujian setelah perbaikan yang terkait seles
 | INT-07 | ADMIN membuat alat, mengalokasikan ke kegiatan, mengirim ulang pasangan event/alat dengan angka berbeda, mencoba jumlah yang melampaui stok pada jadwal tumpang tindih. | POST alokasi 200; jumlah mengganti nilai lama; stok berlebih ditolak dengan 409 EQUIPMENT_STOCK_INSUFFICIENT. |
 | INT-08 | ADMIN mencoba mengubah jadwal event yang memiliki assignment/alokasi atau menghapus data dengan relasi aktif. | Perubahan jadwal terkunci ditolak sesuai kontrak. Konflik relasi ditangani tanpa kehilangan data. |
 | INT-09 | Uji route data manajemen dan PATCH akun menggunakan role dan target yang tidak sah. | Server menolak akses yang melanggar kebijakan BE-04, termasuk target akun ADMIN melalui alur akun anggota. |
-| INT-10 | Cocokkan dashboard kedua role dengan fixture kegiatan, anggota, penugasan, dan alokasi. | Ringkasan hanya memakai metrik P0; upcomingAssignments terbatas pada anggota terautentikasi dan kegiatan yang belum berakhir. |
+| INT-10 | Cocokkan dashboard kedua role dengan fixture kegiatan, anggota, penugasan, dan alokasi. | Ringkasan hanya memakai metrik P0; upcomingAssignments terbatas pada anggota terautentikasi dan kegiatan yang belum berakhir. activeAssignmentsCount dan activeAssignments hanya menghitung penugasan nonterminal yang jadwalnya berlangsung. |
 | INT-11 | Logout, lalu ulangi request dengan token lama. Uji token kedaluwarsa dan akun nonaktif. | Token dicabut ditolak dengan 401 TOKEN_REVOKED; token invalid/kedaluwarsa dan akun nonaktif diperlakukan sesuai kontrak; sesi lama tidak tampil. |
 
 Tambahkan uji paralel assignment dan overlap sebagian pada alokasi peralatan sesuai Backend Guide. Verifikasi pagination, bentuk response, nullable, status HTTP, error.code, dan tidak adanya field sensitif. Lakukan pembersihan fixture pada database khusus uji; jangan menghapus data dari lingkungan bersama tanpa koordinasi.
 
 ### Data dashboard yang digunakan
 
-- ADMIN: upcomingEventsCount (termasuk kegiatan berjalan), membersByStatus dan indikasi lowStockEquipment; total penugasan dari pagination.total daftar ADMIN setelah blocker akses ditutup. Jangan menyamakan activeAssignmentsCount dengan jumlah tugas aktif berbasis waktu.
-- ANGGOTA: upcomingAssignments dari /dashboard/me. Gunakan nama dan waktu event; eventTask dapat null. Jangan mengakses detail assignment global untuk mengambil tugas pribadi.
+- ADMIN: upcomingEventsCount (termasuk kegiatan berjalan), activeAssignmentsCount (nonterminal, startTime <= sekarang < endTime), membersByStatus dan indikasi lowStockEquipment; total penugasan dari pagination.total daftar ADMIN. Verifikasi metrik aktif melalui BE-05.
+- ANGGOTA: upcomingAssignments dan subset activeAssignments dari /dashboard/me. Gunakan nama dan waktu event; eventTask dapat null. Jangan mengakses detail assignment global untuk mengambil tugas pribadi.
 - Jangan menampilkan tombol konfirmasi, perubahan progres atau indikator notifikasi sebagai fitur yang telah berfungsi.
 
 ## 7. Pencatatan dan troubleshooting

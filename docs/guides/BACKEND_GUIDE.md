@@ -159,7 +159,7 @@ Role ADMIN mengelola data operasional; ANGGOTA mengakses penugasan pribadinya se
 
 - Tampilkan metrik yang maknanya dapat dipastikan dari data operasional.
 - `upcomingEventsCount` mencakup kegiatan yang belum berakhir, termasuk yang sedang berlangsung.
-- Jangan menyamakan `activeAssignmentsCount` berbasis status workflow dengan penugasan aktif berdasarkan waktu.
+- `activeAssignmentsCount` dan `activeAssignments` menggunakan interval event `[startTime, endTime)` dan mengecualikan status DITOLAK, DIBATALKAN, SELESAI. Field konfirmasi/personel tetap P1.
 - Dashboard anggota menggunakan identitas anggota dari sesi terautentikasi, bukan ID anggota yang dipilih oleh client.
 - EventTask, histori, alur konfirmasi, dan notifikasi bukan prasyarat MVP. Field notifikasi kosong tidak membuktikan fitur notifikasi sudah tersedia.
 
