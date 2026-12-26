@@ -1,6 +1,7 @@
 
 import bcrypt from 'bcrypt';
 import { HttpError } from '../utils/httpError.js';
+import { createSessionState } from '../utils/sessionState.js';
 
 const ACCOUNT_SELECT = {
   id: true,
@@ -93,7 +94,11 @@ export function createAccountService({ prisma }) {
           throw error;
         }
 
-        if (error.code === 'P2002') {
+        if (error?.code === 'P2003') {
+          throw new HttpError(404, 'MEMBER_NOT_FOUND', 'Anggota tidak ditemukan.');
+        }
+
+        if (error?.code === 'P2002') {
           const target = error.meta?.target;
           const targets = Array.isArray(target)
             ? target
@@ -101,7 +106,7 @@ export function createAccountService({ prisma }) {
 
           if (targets.some((field) => (
             typeof field === 'string' &&
-            field.toLowerCase().includes('memberid')
+            field.toLowerCase().replace(/[^a-z]/g, '').includes('memberid')
           ))) {
             throw new HttpError(
               409,
@@ -240,6 +245,9 @@ export function createAccountService({ prisma }) {
         data.passwordHash = await bcrypt.hash(newPassword, 12);
         data.mustChangePassword = true;
       }
+
+      // Rotate all sessions on an explicit status change or password reset.
+      Object.assign(data, createSessionState());
 
       try {
         return await prisma.user.update({

@@ -115,7 +115,7 @@ Mapping error Prisma bergantung pada service. Jangan mengasumsikan semua error P
 
 Urutan middleware untuk route bisnis terlindungi:
 
-1. `authenticate`: verifikasi Bearer JWT, klaim token, status pencabutan, akun aktif, dan identitas pengguna dari database.
+1. `authenticate`: verifikasi Bearer JWT, klaim token, status pencabutan, akun aktif, versi sesi, dan identitas pengguna dari database.
 2. `requirePasswordChangeComplete`: menolak akses bisnis jika perubahan password masih diwajibkan.
 3. `authorize`: periksa role sesuai kebijakan route (jika diterapkan).
 4. Controller dan service: periksa scope resource dan aturan bisnis.
@@ -124,8 +124,8 @@ Role ADMIN mengelola data operasional; ANGGOTA mengakses penugasan pribadinya se
 
 - Login menghasilkan token. Gunakan algoritma HS256 dan konfigurasi JWT yang ada.
 - Pertahankan akses `/auth/me`, `/auth/me/password`, dan `/auth/logout` ketika pengguna wajib mengganti password. Route bisnis mengembalikan 401 dengan kode MUST_CHANGE_PASSWORD.
-- Logout mencatat pencabutan token; penggunaan token yang sama harus ditolak.
-- Hash password dengan bcrypt (cost 12 pada implementasi saat ini); perhatikan batas 72 byte UTF-8. Selaraskan validasi password lintas alur saat memperbaiki autentikasi/akun.
+- Logout mencatat pencabutan token; penggunaan token yang sama harus ditolak. Reset password/perubahan status akun memutar sessionVersion dan mengosongkan sessionKeeperJti. Ganti password sendiri memutar versi dan mempertahankan hanya jti pengubah password; conditional update mencegah penimpaan reset yang berjalan bersamaan. Kedua kolom bersifat internal.
+- Hash password dengan bcrypt (cost 12 pada implementasi saat ini); perhatikan batas 72 byte UTF-8. Validator login, perubahan/reset password, pembuatan akun dan seed akun baru memakai batas 72 byte UTF-8. Password baru minimal 8 karakter.
 - Jangan mengandalkan penyembunyian tombol atau halaman frontend sebagai pengamanan API.
 
 **Status akses:** BE-03 membatasi GET daftar/detail assignment ke ADMIN dan telah lulus pengujian MySQL dua anggota; ANGGOTA menggunakan GET /dashboard/me. BE-04 membatasi tujuh route baca manajemen ke ADMIN dan target PATCH akun ke ANGGOTA; masih perlu verifikasi runtime. Lihat [Status API](../api/API_STATUS.md) sebelum mengubah kebijakan atau menyatakan endpoint aman untuk integrasi.
@@ -155,7 +155,7 @@ Role ADMIN mengelola data operasional; ANGGOTA mengakses penugasan pribadinya se
 - Master equipment dan alokasi event adalah resource berbeda.
 - Upsert alokasi mengganti jumlah alokasi pada pasangan event/peralatan yang sama, bukan menambahkan jumlah setiap kali request diterima.
 - Validasi ketersediaan berdasarkan jadwal yang bertumpuk, bukan hanya menjumlahkan seluruh alokasi tanpa mempertimbangkan waktu.
-- Gunakan puncak penggunaan bersamaan dalam interval `[startTime, endTime)` untuk validasi alokasi, bukan jumlah seluruh event yang bersinggungan. Pertahankan transaksi serializable. Uji overlap parsial dan request paralel; verifikasi MySQL BE-06 masih diperlukan.
+- Gunakan puncak penggunaan bersamaan dalam interval `[startTime, endTime)` untuk validasi alokasi, bukan jumlah seluruh event yang bersinggungan. Pertahankan transaksi serializable. Uji overlap parsial dan request paralel; verifikasi MySQL BE-06 telah lulus.
 
 ### 5.4 Dashboard
 
@@ -192,7 +192,7 @@ Gunakan konfigurasi environment pengujian yang valid. Untuk suite lengkap:
 npm test
 ```
 
-Suite mencakup `assignments.integration.test.js` dan `auth.logout.integration.test.js` yang benar-benar mengakses MySQL. **Khusus pengujian integrasi**, arahkan DATABASE_URL ke database uji terpisah, gunakan migrasi yang lengkap, dan pastikan SIMDOK_ADMIN_USERNAME menunjuk akun ADMIN aktif yang sesuai persyaratan tes. Tes menulis dan membersihkan fixture; jangan jalankan terhadap database produksi atau data bersama yang penting.
+Semua tes integrasi MySQL bersifat opt-in dan memeriksa database lokal berakhiran _test. `npm test` tanpa flag hanya menjalankan tes non-DB. Untuk tes konkurensi assignment aktifkan SIMDOK_ASSIGNMENT_RACE_DB_TEST=1; logout terpisah SIMDOK_AUTH_LOGOUT_DB_TEST=1; alur BE-07 SIMDOK_AUTH_LIFECYCLE_DB_TEST=1. Jalankan masing-masing terpisah, gunakan migrasi lengkap, dan pastikan akun ADMIN seed aktif serta kredensial lokal sesuai. Jangan jalankan integrasi pada database produksi atau data bersama yang penting.
 
 Cakupan verifikasi minimum sebelum menyatakan API P0 siap:
 

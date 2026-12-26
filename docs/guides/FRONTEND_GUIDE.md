@@ -166,7 +166,7 @@ flowchart TD
 - RequirePasswordChange memeriksa mustChangePassword dan memprioritaskan halaman ganti password; pengguna tetap dapat mengakses jalur yang memang diizinkan backend.
 - RequireRole memeriksa role pengguna. Role yang tidak cocok diarahkan ke halaman 403 atau dashboard sesuai role. Guard hanya UX, tidak menggantikan otorisasi server.
 - Login menggunakan identifier dan password. Setelah berhasil, baca data.accessToken dan data.user dari envelope.
-- Ganti password memakai PATCH /auth/me/password. Setelah sukses, perbarui profil melalui GET /auth/me; jangan mengasumsikan flag telah berubah hanya dari data lokal.
+- Ganti password memakai PATCH /auth/me/password. Token sesi saat ini tetap valid, sesi lain dicabut. Setelah sukses, perbarui profil melalui GET /auth/me; jangan mengasumsikan flag telah berubah hanya dari data lokal. Reset password atau perubahan status akun oleh ADMIN mencabut seluruh sesi lama; login ulang ketika TOKEN_REVOKED.
 - Logout panggil POST /auth/logout untuk mencabut token; setelah sukses, hapus token, profil, dan cache data sesi. Jika request logout gagal, sediakan pesan bahwa pencabutan token belum terkonfirmasi dan tetap memungkinkan pengguna mengakhiri sesi UI lokal; jangan mengklaim token server sudah dicabut.
 - Jangan gunakan token/role dari fixture pada request backend nyata. Saat berganti akun atau logout, bersihkan cache/query agar data pengguna terdahulu tidak muncul.
 

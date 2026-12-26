@@ -205,6 +205,8 @@ Akun dan kredensial pengguna; P0.
 | `member_id` | `memberId` | INT | NULL, UK, FK | Relasi opsional ke anggota; satu anggota maksimal satu akun. |
 | `is_active` | `isActive` | BOOLEAN | NOT NULL, default true | Akun diizinkan untuk autentikasi. |
 | `must_change_password` | `mustChangePassword` | BOOLEAN | NOT NULL, default false | Flag wajib ganti password. |
+| `session_version` | `sessionVersion` | VARCHAR(36) | NULL | UUID generasi sesi; diubah ketika sesi harus dicabut. |
+| `session_keeper_jti` | `sessionKeeperJti` | VARCHAR(36) | NULL | JTI sesi yang dipertahankan hanya ketika pengguna mengganti password sendiri. |
 | `created_at` | `createdAt` | DATETIME(3) | NOT NULL, default now() | Waktu pembuatan. |
 | `updated_at` | `updatedAt` | DATETIME(3) | NOT NULL, @updatedAt | Waktu perubahan. |
 
@@ -458,7 +460,7 @@ Jangan menghapus langsung dari database untuk melewati aturan API atau mengangga
 - role dan memberId diambil dari identitas pengguna yang terautentikasi. Kepemilikan penugasan ditetapkan oleh backend (bukan memberId yang dipercaya dari input frontend).
 - Target P0: akun ANGGOTA harus dihubungkan ke Member; schema membolehkan member_id NULL untuk kebutuhan akun ADMIN. Schema sendiri tidak membuat constraint hubungan role–member; aplikasi perlu menegakkan target tersebut.
 - Password hash disimpan di database tetapi tidak boleh dikirim ke frontend; lakukan hashing di backend. Kredensial koneksi, password awal, dan JWT secret berada di konfigurasi lokal, bukan repository.
-- RevokedToken menyimpan jti, user_id, dan waktu kedaluwarsa; tabel ini bukan penyimpanan isi token JWT atau katalog sesi lengkap.
+- RevokedToken menyimpan jti, user_id, dan waktu kedaluwarsa; tabel ini bukan penyimpanan isi token JWT atau katalog sesi lengkap. Versi sesi pada User mencabut kelompok token setelah perubahan kredensial/status; token lama tanpa versi hanya valid jika generasi akun masih NULL. Kedua kolom sesi tidak dikirim ke frontend.
 - Waktu kegiatan dikirim menggunakan ISO 8601 dengan offset; DATETIME(3) tidak menyimpan offset zona waktu. Gunakan konvensi UTC melalui backend dan tampilkan waktu lokal pada frontend.
 
 ## 9. Contoh relasi data untuk integrasi (ilustrasi, bukan data seed)
@@ -483,6 +485,7 @@ Contoh hanya menunjukkan field relevan dan bukan SQL insert siap pakai. Jadwal c
 | [20261121132737_init_simdok_schema](../../backend/prisma/migrations/20261121132737_init_simdok_schema/migration.sql) | Sembilan tabel awal: users, revoked_tokens, events, services, event_services, members, assignments, equipment, event_equipment, beserta FK/indeks awal. |
 | [20261205120240_add_user_roles_and_member_accounts](../../backend/prisma/migrations/20261205120240_add_user_roles_and_member_accounts/migration.sql) | Role, member_id, is_active, must_change_password, unique/FK member_id; UPDATE role ADMIN untuk users.id=1 jika baris sudah ada. |
 | [20261209133259_add_event_tasks_and_assignment_workflow](../../backend/prisma/migrations/20261209133259_add_event_tasks_and_assignment_workflow/migration.sql) | Kolom workflow assignments; event_tasks, assignment_status_history, indeks, FK, CHECK jumlah anggota. |
+| [20261226090000_add_session_generation](../../backend/prisma/migrations/20261226090000_add_session_generation/migration.sql) | Dua kolom nullable pada users untuk rotasi sesi; tidak mengubah password atau menghapus data. Jalankan migrate deploy dan generate sebelum backend diperbarui. |
 
 Seluruh tabel pada migrasi menggunakan utf8mb4 dengan collation utf8mb4_unicode_ci. Migrasi kedua memiliki UPDATE data yang mengasumsikan akun ID 1 merupakan admin yang sudah ada; pada database kosong tidak ada baris yang dapat diperbarui.
 

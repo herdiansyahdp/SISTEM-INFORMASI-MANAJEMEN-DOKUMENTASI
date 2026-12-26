@@ -77,7 +77,7 @@ API lokal menggunakan base URL `http://localhost:3000/api` (sesuaikan PORT). Pem
 Invoke-RestMethod http://localhost:3000/api/health
 ```
 
-Health tidak memeriksa koneksi database. Jalankan pengujian menggunakan `npm test` dari backend setelah menyiapkan database uji terpisah dan akun uji yang benar, karena suite mencakup pengujian integrasi yang menulis data ke database.
+Health tidak memeriksa koneksi database. Jalankan `npm test` dari backend untuk regresi non-database. Tes integrasi MySQL hanya berjalan jika flag opt-in yang sesuai diaktifkan dan database lokal berakhiran `_test`; lihat [Backend Guide](docs/guides/BACKEND_GUIDE.md). Setelah menarik perubahan yang menambah migrasi, jalankan `npx prisma migrate deploy` dan `npm run prisma:generate` pada database pengembangan yang benar sebelum menjalankan backend.
 
 Pengembangan frontend dapat dimulai secara independen menggunakan [Panduan Frontend](docs/guides/FRONTEND_GUIDE.md), kontrak OpenAPI, dan mock. Setelah scaffold tersedia, jalankan frontend sesuai panduan tersebut.
 

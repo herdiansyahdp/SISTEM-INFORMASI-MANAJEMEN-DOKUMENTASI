@@ -82,6 +82,30 @@ describe('authenticate middleware', () => {
     assert.equal(response.body.error.code, 'INVALID_TOKEN');
   });
 
+  it('rejects JWT subjects outside the Prisma Int range and invalid session claims', async () => {
+    for (const claims of [{ sub: '2147483648' }, { sv: 123 }, { sv: 'not-a-uuid' }]) {
+      const response = await request(makeApp()).get('/protected').set('Authorization', `Bearer ${tokenFor(claims)}`);
+      assert.equal(response.status, 401);
+      assert.equal(response.body.error.code, 'INVALID_TOKEN');
+    }
+  });
+
+  it('rejects an earlier generation but accepts the preserved password-change session', async () => {
+    const sessionVersion = '123e4567-e89b-42d3-a456-426614174123';
+    const keeper = '123e4567-e89b-42d3-a456-426614174000';
+    const user = { ...safeUser, sessionVersion, sessionKeeperJti: keeper };
+    const app = makeApp({ user });
+    const accepted = await request(app).get('/protected').set('Authorization', `Bearer ${tokenFor()}`);
+    assert.equal(accepted.status, 200);
+    assert.equal('sessionVersion' in accepted.body.user, false);
+    assert.equal('sessionKeeperJti' in accepted.body.user, false);
+    const rejected = await request(app).get('/protected').set('Authorization', `Bearer ${tokenFor({ jti: '123e4567-e89b-42d3-a456-426614174001' })}`);
+    assert.equal(rejected.status, 401);
+    assert.equal(rejected.body.error.code, 'TOKEN_REVOKED');
+    const fresh = await request(app).get('/protected').set('Authorization', `Bearer ${tokenFor({ sv: sessionVersion, jti: '123e4567-e89b-42d3-a456-426614174002' })}`);
+    assert.equal(fresh.status, 200);
+  });
+
   it('rejects a revoked token', async () => {
     const jti = '123e4567-e89b-42d3-a456-426614174000';
     const response = await request(makeApp({ revokedJti: jti }))

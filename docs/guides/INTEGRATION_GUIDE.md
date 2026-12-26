@@ -105,7 +105,7 @@ ID pada contoh bersifat simulasi. Pada API nyata, ambil ID anggota dan kegiatan 
 2. Baca data.accessToken, data.tokenType, data.expiresIn, dan data.user. Masa berlaku token mengikuti konfigurasi backend (default 8h), bukan timer tetap di UI.
 3. Gunakan profil dari server untuk menentukan role ADMIN atau ANGGOTA. Bila sesi tersedia dan perlu divalidasi, panggil GET /auth/me.
 4. Bila mustChangePassword=true, arahkan ke halaman ganti password; pertahankan token valid dan batasi akses fitur bisnis.
-5. Kirim currentPassword dan newPassword ke PATCH /auth/me/password. Setelah sukses, ambil profil terbaru melalui GET /auth/me dan lanjutkan sesuai role.
+5. Kirim currentPassword dan newPassword ke PATCH /auth/me/password. Setelah sukses, token saat ini tetap valid dan sesi lain dicabut. Ambil profil terbaru melalui GET /auth/me dan lanjutkan sesuai role. Reset password atau perubahan status akun mencabut seluruh sesi terdahulu; pengguna perlu login ulang.
 6. Pada logout, panggil POST /auth/logout untuk mencabut token. Bersihkan token, profil, dan cache data lokal setelah sukses. Jika request gagal, nyatakan pencabutan token belum terkonfirmasi; tetap sediakan opsi mengakhiri sesi lokal.
 7. Bila akun berganti, jangan menyajikan data cache dari akun sebelumnya.
 
@@ -191,6 +191,8 @@ Skenario berikut merupakan target pengujian setelah perbaikan yang terkait seles
 | INT-09 | Uji route data manajemen dan PATCH akun menggunakan role dan target yang tidak sah. | Server menolak akses yang melanggar kebijakan BE-04, termasuk target akun ADMIN melalui alur akun anggota. |
 | INT-10 | Cocokkan dashboard kedua role dengan fixture kegiatan, anggota, penugasan, dan alokasi. | Ringkasan hanya memakai metrik P0; upcomingAssignments terbatas pada anggota terautentikasi dan kegiatan yang belum berakhir. activeAssignmentsCount dan activeAssignments hanya menghitung penugasan nonterminal yang jadwalnya berlangsung. |
 | INT-11 | Logout, lalu ulangi request dengan token lama. Uji token kedaluwarsa dan akun nonaktif. | Token dicabut ditolak dengan 401 TOKEN_REVOKED; token invalid/kedaluwarsa dan akun nonaktif diperlakukan sesuai kontrak; sesi lama tidak tampil. |
+
+Untuk BE-07, jalankan migrasi sesi lalu uji login dua sesi, perubahan password sendiri, reset, nonaktif/aktif ulang, token kedaluwarsa, dan logout. Token lama harus ditolak, sesi pengubah password sendiri tetap valid.
 
 Untuk BE-06, uji penghapusan anggota berakun, kegiatan dengan EventTask, dan penugasan berhistori: 409, data terkait tetap ada. Uji alokasi kegiatan yang bersinggungan dengan dua kegiatan lain yang tidak berjalan bersamaan: jumlah yang masih muat pada puncak penggunaan harus diterima. Pertahankan uji paralel assignment dan alokasi sesuai Backend Guide. Verifikasi pagination, bentuk response, nullable, status HTTP, error.code, dan tidak adanya field sensitif. Lakukan pembersihan fixture pada database khusus uji; jangan menghapus data dari lingkungan bersama tanpa koordinasi.
 

@@ -16,6 +16,7 @@ const userId = 55;
 let app;
 let user;
 let passwordUpdateData;
+let concurrentReset;
 
 function authHeader() {
   const token = jwt.sign({}, secret, {
@@ -43,6 +44,7 @@ beforeEach(async () => {
   };
 
   passwordUpdateData = null;
+  concurrentReset = false;
 
   const prismaMock = {
     revokedToken: {
@@ -70,11 +72,19 @@ beforeEach(async () => {
           memberId: user.memberId,
           isActive: user.isActive,
           mustChangePassword: user.mustChangePassword,
+          sessionVersion: user.sessionVersion ?? null,
+          sessionKeeperJti: user.sessionKeeperJti ?? null,
         };
       },
 
       update: async ({ where, data }) => {
-        if (where.id !== userId) {
+        if (concurrentReset) {
+          user.passwordHash = 'concurrent-reset-hash';
+          user.sessionVersion = '123e4567-e89b-42d3-a456-426614174999';
+          user.mustChangePassword = true;
+        }
+        if (where.id !== userId || where.passwordHash !== user.passwordHash
+          || where.sessionVersion !== (user.sessionVersion ?? null) || where.isActive !== user.isActive) {
           throw Object.assign(new Error('Record not found'), {
             code: 'P2025',
           });
@@ -153,10 +163,23 @@ describe('PATCH /api/auth/me/password', () => {
     assert.equal(user.mustChangePassword, false);
     assert.equal(passwordUpdateData.mustChangePassword, false);
     assert.ok(passwordUpdateData.passwordHash);
+    assert.ok(passwordUpdateData.sessionVersion);
+    assert.equal(passwordUpdateData.sessionKeeperJti, '123e4567-e89b-42d3-a456-426614174555');
     assert.notEqual(passwordUpdateData.passwordHash, 'new-password-456');
 
     assert.equal('password' in response.body.data, false);
     assert.equal('passwordHash' in response.body.data, false);
+  });
+
+  it('does not overwrite a concurrent administrator password reset', async () => {
+    concurrentReset = true;
+    const response = await request(app).patch('/api/auth/me/password').set('Authorization', authHeader())
+      .send({ currentPassword: 'temporary-password', newPassword: 'new-password-456' });
+    assert.equal(response.status, 401);
+    assert.equal(response.body.error.code, 'TOKEN_REVOKED');
+    assert.equal(user.passwordHash, 'concurrent-reset-hash');
+    assert.equal(user.mustChangePassword, true);
+    assert.equal(passwordUpdateData, null);
   });
 
   it('rejects an incorrect current password', async () => {

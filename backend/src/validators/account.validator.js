@@ -1,11 +1,16 @@
 
 import { z } from 'zod';
 
+const passwordSchema = z.string().min(8).refine(
+  (value) => Buffer.byteLength(value, 'utf8') <= 72,
+  { message: 'Password melebihi batas 72 byte UTF-8.' },
+);
+
 export const createAccountSchema = z.object({
-  memberId: z.coerce.number().int().min(1),
+  memberId: z.coerce.number().int().min(1).max(2_147_483_647),
   username: z.string().trim().min(3).max(50),
   email: z.string().trim().email().max(191),
-  password: z.string().min(8).max(72),
+  password: passwordSchema,
 }).strict();
 
 export const accountListQuerySchema = z.object({
@@ -25,7 +30,7 @@ export const accountIdParamSchema = z.object({
 
 export const updateAccountSchema = z.object({
   isActive: z.boolean().optional(),
-  newPassword: z.string().min(8).max(72).optional(),
+  newPassword: passwordSchema.optional(),
 }).strict().refine(
   (data) => (
     data.isActive !== undefined ||

@@ -71,6 +71,8 @@ describe('POST /api/auth/login', () => {
     const payload = jwt.verify(response.body.data.accessToken, secret);
     assert.equal(payload.sub, '42');
     assert.ok(payload.jti);
+    assert.equal(payload.sv, null);
+    assert.equal('sessionVersion' in response.body.data.user, false);
   });
 
   it('accepts email as the login identifier', async () => {
@@ -91,6 +93,12 @@ describe('POST /api/auth/login', () => {
     assert.equal(response.status, 403);
     assert.equal(response.body.success, false);
     assert.equal(response.body.error.code, 'ACCOUNT_INACTIVE');
+  });
+
+  it('rejects passwords exceeding 72 UTF-8 bytes', async () => {
+    const response = await request(app).post('/api/auth/login').send({ identifier: 'admin-test', password: 'é'.repeat(37) });
+    assert.equal(response.status, 400);
+    assert.equal(response.body.error.code, 'VALIDATION_ERROR');
   });
 
   it('rejects an incorrect password with a generic credentials error', async () => {

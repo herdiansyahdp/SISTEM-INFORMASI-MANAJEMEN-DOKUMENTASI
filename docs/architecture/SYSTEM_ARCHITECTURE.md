@@ -232,7 +232,7 @@ sequenceDiagram
     end
 ```
 
-- JWT menggunakan algoritma HS256; middleware memverifikasi klaim sub, jti, iat, exp serta status pencabutan token.
+- JWT menggunakan algoritma HS256; middleware memverifikasi klaim sub, jti, iat, exp, versi sesi, serta status pencabutan token. Reset password/perubahan status akun mencabut seluruh sesi lama. Ganti password sendiri mempertahankan token yang digunakan dan mencabut sesi lain.
 - Role dan memberId diambil dari pengguna di database, bukan dipercaya dari input frontend.
 - Token dikirim pada request terlindungi menggunakan header Authorization: Bearer.
 - Logout memanfaatkan pencabutan token melalui tabel revoked_tokens.

@@ -75,6 +75,8 @@ export function createAuthController({ authService }) {
 
       await authService.changePassword({
         userId: req.user.id,
+        jti: req.auth.jti,
+        sessionVersion: req.auth.sessionVersion,
         ...input.data,
       });
 
