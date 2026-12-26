@@ -1,5 +1,6 @@
 import { HttpError } from '../utils/httpError.js';
 import { lockEventRow } from '../utils/transactionLocks.js';
+import { computeMaxConcurrentUsage } from '../utils/equipmentUsage.js';
 
 const SERIALIZABLE_OPTIONS = { isolationLevel: 'Serializable' };
 
@@ -65,10 +66,10 @@ export function createEventEquipmentService({ prisma }) {
                 },
               },
             },
-            select: { quantity: true },
+            select: { quantity: true, event: { select: { startTime: true, endTime: true } } },
           });
 
-          const usedByOtherEvents = overlapping.reduce((sum, row) => sum + row.quantity, 0);
+          const usedByOtherEvents = computeMaxConcurrentUsage(overlapping, event);
           if (usedByOtherEvents + quantity > equipment.totalQuantity) {
             throw new HttpError(
               409,

@@ -416,11 +416,11 @@ Setiap relasi di migrasi SQL menggunakan ON UPDATE CASCADE. Kebijakan ON DELETE 
 CASCADE berarti penghapusan induk dapat menghapus baris anak secara otomatis; RESTRICT menolak penghapusan selama masih memiliki data yang mereferensikannya; SET NULL mengosongkan FK pada baris anak sambil mempertahankan histori.
 
 Perilaku API lebih ketat daripada beberapa FK:
-- Event tidak dapat dihapus melalui API jika masih memiliki assignment atau alokasi peralatan. FK EventTask juga RESTRICT.
-- Member tidak dapat dihapus melalui API jika masih memiliki assignment. Akun terkait tetap dilindungi FK RESTRICT; pemetaan error untuk kasus akun terkait perlu diuji.
+- Event tidak dapat dihapus melalui API jika masih memiliki assignment, alokasi peralatan, atau EventTask (409 EVENT_HAS_DEPENDENCIES).
+- Member tidak dapat dihapus melalui API jika masih memiliki assignment (409 MEMBER_HAS_ASSIGNMENTS) atau akun terkait (409 MEMBER_HAS_DEPENDENCIES), termasuk akun nonaktif.
 - Equipment tidak dapat dihapus bila memiliki alokasi.
 - EventTask tidak dapat dihapus bila memiliki assignment yang terkait.
-- Penghapusan assignment adalah penghapusan fisik pada baseline, bukan perubahan status menjadi DIBATALKAN. Histori yang mereferensikan assignment akan mencegah penghapusan melalui RESTRICT.
+- Penghapusan assignment adalah penghapusan fisik pada baseline, bukan perubahan status menjadi DIBATALKAN. Histori yang mereferensikan assignment mencegah penghapusan melalui RESTRICT; API mengembalikan 409 ASSIGNMENT_HAS_HISTORY.
 
 Jangan menghapus langsung dari database untuk melewati aturan API atau menganggap semua relasi CASCADE mengizinkan penghapusan yang aman.
 
@@ -441,7 +441,7 @@ Jangan menghapus langsung dari database untuk melewati aturan API atau mengangga
 - equipment.total_quantity adalah total persediaan. event_equipment.quantity adalah jumlah peralatan pada satu kegiatan, bukan stok yang tersisa.
 - Validator backend mewajibkan total dan alokasi minimal 1, berupa integer. Migrasi yang ada tidak mendeklarasikan CHECK positif pada kedua kolom kuantitas tersebut.
 - Alokasi memakai transaksi Serializable; pasangan event_id/equipment_id menggunakan upsert. POST ulang untuk pasangan sama mengganti quantity, bukan menambah jumlah secara otomatis.
-- Pemeriksaan stok saat ini menjumlahkan alokasi kegiatan lain yang intervalnya bertumpang tindih dengan kegiatan target. Aturan ini konservatif: dapat menolak alokasi yang secara puncak penggunaan simultan sebenarnya masih cukup jika kegiatan lain tidak saling overlap.
+- Pemeriksaan stok memakai puncak penggunaan simultan dari alokasi kegiatan lain pada interval kegiatan target `[startTime, endTime)`. Alokasi yang hanya bersinggungan di batas waktu tidak dihitung bertumpuk; quantity yang baru mengganti nilai sebelumnya.
 - Pengurangan total persediaan diperiksa terhadap penggunaan maksimum simultan; dashboard juga menghitung peakAllocated. Keselarasan antara pemeriksaan alokasi dan metrik puncak perlu diverifikasi sebelum menampilkan stok tersedia sebagai jaminan.
 - Tidak ada kolom stok tersisa permanen karena ketersediaan berubah menurut jadwal.
 
@@ -503,8 +503,8 @@ Panduan kerja aman:
 | P0 | seed.js tidak menetapkan role ADMIN saat membuat admin awal, sementara schema menetapkan default ANGGOTA. | Verifikasi/perbaiki seed dan uji login admin pada database baru. |
 | P0 | account.service.js memilih member.phone; kolom tersebut tidak ada di schema maupun migrasi. | Verifikasi dengan Prisma nyata; selaraskan select dengan schema. Tambah kolom hanya jika kebutuhan bisnis disepakati. |
 | P0 | Assignment umum dibaca tanpa filter kepemilikan. | Pastikan otorisasi berdasarkan memberId dari sesi dan uji dua akun anggota. |
-| P0 | Penghapusan yang dibatasi FK dapat memunculkan error database, misalnya Member yang memiliki akun atau Event yang memiliki EventTask. | Uji mapping konflik dan tampilkan pesan API yang dapat ditangani frontend. |
-| P0 | Pemeriksaan persediaan overlap dan perhitungan peak dashboard dapat memberikan hasil berbeda. | Tambahkan skenario uji beberapa interval yang overlap sebagian. Sepakati semantik sebelum finalisasi stok tersedia. |
+| P0 | Pemetaan penghapusan terkait akun, EventTask, dan histori telah ditambahkan. | Verifikasi HTTP 409 dan data tetap tersedia pada MySQL uji (BE-06). |
+| P0 | Validasi alokasi dan perubahan stok memakai puncak pemakaian simultan; dashboard merupakan indikasi jadwal yang belum selesai. | Verifikasi beberapa interval yang overlap sebagian dan konflik stok pada MySQL uji (BE-06). |
 | P1 | Relasi EventTask dengan EventService dan konsistensi Assignment.event_id/event_task_id tidak ditegakkan oleh FK gabungan. | Verifikasi saat mengembangkan workflow P1; jangan memaksakan migrasi tambahan untuk P0. |
 | P1 | Status histori, konfirmasi deadline, dan lifecycle belum terintegrasi penuh. | Pertahankan skema, tunda workflow sampai P0 stabil. |
 

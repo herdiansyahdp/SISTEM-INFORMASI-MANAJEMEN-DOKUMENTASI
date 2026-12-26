@@ -180,6 +180,9 @@ export function createAssignmentService({ prisma }) {
           return { id };
         }, TRANSACTION_OPTIONS);
       } catch (error) {
+        if (error?.code === 'P2003') {
+          throw conflict('ASSIGNMENT_HAS_HISTORY', 'Penugasan tidak dapat dihapus karena masih memiliki riwayat status.');
+        }
         mapTransactionError(error);
       }
     },

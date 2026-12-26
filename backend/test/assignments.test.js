@@ -90,6 +90,7 @@ beforeEach(() => {
       delete: async ({ where }) => {
         const index = assignments.findIndex((assignment) => assignment.id === where.id);
         if (index < 0) throw Object.assign(new Error('record not found'), { code: 'P2025' });
+        if (assignments[index].hasHistory) throw Object.assign(new Error('foreign key'), { code: 'P2003' });
         return assignments.splice(index, 1)[0];
       },
     },
@@ -343,6 +344,14 @@ describe('/api/assignments', () => {
     assert.equal(deleted.status, 200);
     assert.equal(assignments.length, 0);
     assert.equal(missing.status, 404);
+  });
+
+  it('returns 409 and preserves an assignment referenced by status history', async () => {
+    resetAssignments([{ id: 100, memberId: 1, eventId: 11, hasHistory: true }]);
+    const response = await request(app).delete('/api/assignments/100').set('Authorization', authHeader());
+    assert.equal(response.status, 409);
+    assert.equal(response.body.error.code, 'ASSIGNMENT_HAS_HISTORY');
+    assert.equal(assignments.length, 1);
   });
 
   it('requires authentication for all write endpoints', async () => {

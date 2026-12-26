@@ -105,6 +105,7 @@ export function createMemberService({ prisma, clock = () => new Date() }) {
             select: {
               id: true,
               _count: { select: { assignments: true } },
+              user: { select: { id: true } },
             },
           });
           if (!member) {
@@ -118,11 +119,18 @@ export function createMemberService({ prisma, clock = () => new Date() }) {
             );
           }
 
+          if (member.user) {
+            throw new HttpError(409, 'MEMBER_HAS_DEPENDENCIES', 'Anggota tidak dapat dihapus karena masih memiliki akun atau relasi data.');
+          }
+
           await tx.member.delete({ where: { id } });
           return { id };
         }, SERIALIZABLE_OPTIONS);
       } catch (error) {
         if (error instanceof HttpError) throw error;
+        if (error?.code === 'P2003') {
+          throw new HttpError(409, 'MEMBER_HAS_DEPENDENCIES', 'Anggota tidak dapat dihapus karena masih memiliki akun atau relasi data.');
+        }
         if (error?.code === 'P2025') {
           throw new HttpError(404, 'MEMBER_NOT_FOUND', 'Anggota tidak ditemukan.');
         }

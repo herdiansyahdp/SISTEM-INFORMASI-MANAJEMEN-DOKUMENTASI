@@ -68,7 +68,7 @@ beforeEach(() => {
           if (where.eventId?.not === row.eventId) return false;
           const ev = events.find((e) => e.id === row.eventId);
           return ev.startTime < where.event.is.startTime.lt && ev.endTime > where.event.is.endTime.gt;
-        });
+        }).map((row) => ({ ...row, event: events.find((ev) => ev.id === row.eventId) }));
       },
       upsert: async ({ where, update, create }) => {
         const key = where.eventId_equipmentId;
@@ -204,6 +204,19 @@ describe('/api/events/:eventId/equipment', () => {
     assert.equal(overlapBlocked.body.error.code, 'EQUIPMENT_STOCK_INSUFFICIENT');
     assert.equal(nonOverlapAllowed.status, 200);
     assert.equal(nonOverlapAllowed.body.data.quantity, 3);
+  });
+
+  it('allows partial overlaps with disjoint usage and rejects simultaneous demand above stock', async () => {
+    // Existing events 10 and 12 touch at 11:00, but both overlap event 11.
+    allocations.push({ eventId: 12, equipmentId: 1, quantity: 2, createdAt: new Date() });
+    const allocate = (quantity) => request(app).post('/api/events/11/equipment')
+      .set('Authorization', authHeader('1')).send({ equipmentId: 1, quantity });
+    const allowed = await allocate(1);
+    assert.equal(allowed.status, 200);
+    const blocked = await allocate(2);
+    assert.equal(blocked.status, 409);
+    assert.equal(blocked.body.error.code, 'EQUIPMENT_STOCK_INSUFFICIENT');
+    assert.equal(allocations.find((row) => row.eventId === 11).quantity, 1);
   });
 
   it('deletes an equipment allocation for ADMIN', async () => {

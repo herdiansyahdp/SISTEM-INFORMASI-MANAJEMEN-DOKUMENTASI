@@ -1,4 +1,5 @@
 import { HttpError } from '../utils/httpError.js';
+import { computeMaxConcurrentUsage } from '../utils/equipmentUsage.js';
 
 const SERIALIZABLE_OPTIONS = { isolationLevel: 'Serializable' };
 
@@ -10,27 +11,6 @@ const equipmentSelect = {
   createdAt: true,
   updatedAt: true,
 };
-
-function computeMaxConcurrentUsage(allocations) {
-  const points = [];
-  for (const allocation of allocations) {
-    const start = new Date(allocation.event.startTime).getTime();
-    const end = new Date(allocation.event.endTime).getTime();
-    points.push({ time: start, delta: allocation.quantity });
-    points.push({ time: end, delta: -allocation.quantity });
-  }
-
-  // Process endings (-delta) before starts (+delta) at the same timestamp so adjacent events do not stack.
-  points.sort((a, b) => a.time - b.time || a.delta - b.delta);
-
-  let current = 0;
-  let max = 0;
-  for (const point of points) {
-    current += point.delta;
-    if (current > max) max = current;
-  }
-  return max;
-}
 
 export function createEquipmentService({ prisma }) {
   return {
