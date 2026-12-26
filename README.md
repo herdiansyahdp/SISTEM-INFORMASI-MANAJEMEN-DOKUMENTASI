@@ -14,7 +14,7 @@ SIMDOK adalah aplikasi web untuk membantu pengelolaan kegiatan dokumentasi, angg
 
 Backend bertanggung jawab terhadap autentikasi, hak akses, validasi duplikasi penugasan, benturan jadwal, dan ketersediaan peralatan. Katalog layanan bersifat baca saja pada MVP. Workflow konfirmasi tugas, notifikasi, dan fitur lanjutan tidak menjadi prasyarat MVP.
 
-**Status pengembangan:** kode backend untuk modul inti tersedia; terdapat perbaikan dan pengujian yang masih diperlukan. Frontend direncanakan menggunakan React, Vite, dan TypeScript, tetapi belum tersedia pada branch main saat README ini disusun. Lihat [API Status](docs/api/API_STATUS.md) untuk kesiapan operasi dan blocker; keberadaan route tidak berarti endpoint telah lulus pengujian.
+**Status pengembangan:** backend MVP memasuki handover frontend berdasarkan verifikasi 26 Desember 2026: 192 tes lulus, 0 gagal, 8 integrasi opt-in dilewati, dan 1/1 tes lifecycle autentikasi MySQL lulus secara terpisah. Frontend React, Vite, dan TypeScript belum tersedia pada main saat handover. Dari 39 operasi, 12 siap-integrasi lokal, 14 kandidat, 8 memerlukan verifikasi akses BE-04, dan 5 di luar P0. Lihat [API Status](docs/api/API_STATUS.md) untuk bukti dan gap; status ini bukan klaim siap produksi.
 
 ## Teknologi
 
@@ -62,14 +62,13 @@ Sesuaikan `.env`: DATABASE_URL, PORT, JWT_SECRET, JWT_EXPIRES_IN, serta konfigur
 Setelah memastikan database tujuan aman untuk pengembangan:
 
 ```powershell
+npx prisma migrate deploy
 npm run prisma:generate
-npx prisma migrate status
-npm run prisma:migrate
 npm run prisma:seed
 npm run dev
 ```
 
-**Catatan:** seed ADMIN pada database baru masih memerlukan verifikasi dan perbaikan BE-01. Lihat [Panduan Backend](docs/guides/BACKEND_GUIDE.md) sebelum menjalankan migrasi, seed, atau pengujian. Jangan menjalankan reset pada database yang berisi data penting.
+**Catatan:** seed ADMIN pada database baru telah terverifikasi BE-01; migrasi sesi keempat telah lulus pada database uji. Terapkan semua migrasi pada database pengembangan yang benar sebelum menjalankan API. Lihat [Panduan Backend](docs/guides/BACKEND_GUIDE.md) sebelum menjalankan migrasi, seed, atau pengujian. Jangan menjalankan reset pada database yang berisi data penting.
 
 API lokal menggunakan base URL `http://localhost:3000/api` (sesuaikan PORT). Pemeriksaan HTTP:
 
@@ -79,7 +78,7 @@ Invoke-RestMethod http://localhost:3000/api/health
 
 Health tidak memeriksa koneksi database. Jalankan `npm test` dari backend untuk regresi non-database. Tes integrasi MySQL hanya berjalan jika flag opt-in yang sesuai diaktifkan dan database lokal berakhiran `_test`; lihat [Backend Guide](docs/guides/BACKEND_GUIDE.md). Setelah menarik perubahan yang menambah migrasi, jalankan `npx prisma migrate deploy` dan `npm run prisma:generate` pada database pengembangan yang benar sebelum menjalankan backend.
 
-Pengembangan frontend dapat dimulai secara independen menggunakan [Panduan Frontend](docs/guides/FRONTEND_GUIDE.md), kontrak OpenAPI, dan mock. Setelah scaffold tersedia, jalankan frontend sesuai panduan tersebut.
+**Frontend handover:** mulai dari [indeks dokumentasi](docs/README.md#handover-frontend), lanjutkan [Panduan Frontend](docs/guides/FRONTEND_GUIDE.md). Gunakan API nyata untuk autentikasi, dashboard dan operasi terverifikasi; mock untuk modul kandidat atau perlu-review-akses hingga verifikasi lokal selesai. Jangan mencampur ID fixture dengan data nyata.
 
 ## Dokumentasi
 

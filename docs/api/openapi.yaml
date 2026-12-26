@@ -3,13 +3,13 @@ info:
   title: SIMDOK API
   version: 3.2.0
   description: |-
-    Kontrak API berbasis audit statis kode baseline main 0d4747d13eb9444d287f6618822808a54396d3a8 dan PRD penugasan sederhana, tanggal 24 Desember 2026. Sebanyak 39 operasi tersedia sebagai route, bukan jaminan lulus runtime.
+    Kontrak API untuk handover MVP berdasarkan main 8b5fe5582bd33e521c3bd39d2b752ae4d71084c2 dan PRD penugasan sederhana, 26 Desember 2026. Sebanyak 39 operasi tersedia; 12 siap-integrasi untuk pengembangan lokal berdasarkan bukti runtime yang tercatat. Status tiap operasi tetap menjadi acuan.
 
     Base URL memuat /api; jangan menambahkan /api dua kali. Sukses bisnis {success: true, data: ...}; health merupakan pengecualian. Error {success: false, error: {code, message, details?}}. details umumnya hanya pada validasi Zod. Seluruh endpoint terlindungi menggunakan JWT Bearer; 401 MUST_CHANGE_PASSWORD diarahkan ke halaman ganti password (bukan logout); 401 INVALID_CURRENT_PASSWORD ditampilkan pada form.
 
-    Arti x-status-integrasi: siap-integrasi = pengujian backend runtime terkait telah lulus, frontend dapat menghubungkan sesuai kontrak; kandidat = bentuk kontrak sesuai audit statis, uji runtime sebelum dipakai; perlu-review-akses = data/mutasi aktual perlu pembatasan role/objek; terblokir = masalah implementasi atau keamanan, mock dulu; terbatas = hanya sebagian data sesuai P0; di-luar-p0 = fitur P1. x-role-aktual menunjukkan middleware yang ada, bukan target keamanan. x-role-frontend-p0 adalah acuan penggunaan UI, bukan kontrol akses server. x-error-codes merangkum kode error yang dipetakan di implementasi; error tak tertangani menjadi INTERNAL_SERVER_ERROR.
+    Arti x-status-integrasi: siap-integrasi = pengujian backend runtime terkait telah lulus, frontend dapat menghubungkan sesuai kontrak; kandidat = bentuk kontrak sesuai audit statis, uji runtime sebelum dipakai; perlu-review-akses = pembatasan role/objek memerlukan verifikasi runtime tambahan; terblokir = masalah implementasi atau keamanan, mock dulu; terbatas = hanya sebagian data sesuai P0; di-luar-p0 = fitur P1. x-role-aktual menunjukkan middleware yang ada, bukan target keamanan. x-role-frontend-p0 adalah acuan penggunaan UI, bukan kontrol akses server. x-error-codes merangkum kode error yang dipetakan di implementasi; error tak tertangani menjadi INTERNAL_SERVER_ERROR.
 
-    Frontend P0 tidak mengimplementasikan konfirmasi/penolakan/progres tugas, notifikasi, atau EventTask sebagai dependency. Tidak ada /assignments/my maupun route notifikasi pada baseline; gunakan /dashboard/me untuk penugasan pribadi. Dokumentasi tidak mengubah backend. Verifikasi seed admin, daftar akun, dan akses penugasan telah lulus; pembatasan data manajemen masih menunggu pengujian runtime.
+    Frontend P0 tidak mengimplementasikan konfirmasi/penolakan/progres tugas, notifikasi, atau EventTask sebagai dependency. Tidak ada /assignments/my maupun route notifikasi pada baseline; gunakan /dashboard/me untuk penugasan pribadi. Dokumentasi tidak mengubah backend. Verifikasi seed, akun, penugasan, dashboard, integritas bisnis, dan lifecycle autentikasi telah dicatat pada API Status. Pengujian MySQL BE-04 belum tercatat dan ditunda hingga integrasi; kesiapan produksi tidak diklaim.
 
     Semua example adalah data simulasi, bukan kredensial nyata, hasil test, atau ID yang harus di-hardcode. Contoh 200 daftar akun mengikuti schema target tanpa phone dan bukan bukti pengujian runtime. Password pada contoh adalah placeholder; jangan gunakan pada akun nyata.
 servers:
@@ -72,9 +72,9 @@ paths:
 
         Endpoint publik.
 
-        Prioritas P0; integrasi kandidat. Frontend P0: PUBLIK.
+        Prioritas P0; integrasi siap-integrasi. Frontend P0: PUBLIK.
       x-prioritas: P0
-      x-status-integrasi: kandidat
+      x-status-integrasi: siap-integrasi
       x-role-aktual:
       - PUBLIK
       x-role-frontend-p0:
@@ -141,9 +141,9 @@ paths:
       description: |-
         Akses aktual: ADMIN, ANGGOTA. Dapat diakses walaupun mustChangePassword=true (dengan token valid).
 
-        Prioritas P0; integrasi kandidat. Frontend P0: ADMIN, ANGGOTA.
+        Prioritas P0; integrasi siap-integrasi. Frontend P0: ADMIN, ANGGOTA.
       x-prioritas: P0
-      x-status-integrasi: kandidat
+      x-status-integrasi: siap-integrasi
       x-role-aktual:
       - ADMIN
       - ANGGOTA
@@ -200,9 +200,9 @@ paths:
 
         Akses aktual: ADMIN, ANGGOTA. Dapat diakses walaupun mustChangePassword=true (dengan token valid).
 
-        Prioritas P0; integrasi kandidat. Frontend P0: ADMIN, ANGGOTA.
+        Prioritas P0; integrasi siap-integrasi. Frontend P0: ADMIN, ANGGOTA.
       x-prioritas: P0
-      x-status-integrasi: kandidat
+      x-status-integrasi: siap-integrasi
       x-role-aktual:
       - ADMIN
       - ANGGOTA
@@ -260,9 +260,9 @@ paths:
       description: |-
         Akses aktual: ADMIN, ANGGOTA. Dapat diakses walaupun mustChangePassword=true (dengan token valid).
 
-        Prioritas P0; integrasi kandidat. Frontend P0: ADMIN, ANGGOTA.
+        Prioritas P0; integrasi siap-integrasi. Frontend P0: ADMIN, ANGGOTA.
       x-prioritas: P0
-      x-status-integrasi: kandidat
+      x-status-integrasi: siap-integrasi
       x-role-aktual:
       - ADMIN
       - ANGGOTA
@@ -389,9 +389,9 @@ paths:
 
         Akses aktual: ADMIN. Wajib menyelesaikan perubahan password jika diminta.
 
-        Prioritas P0; integrasi kandidat. Frontend P0: ADMIN.
+        Prioritas P0; integrasi siap-integrasi. Frontend P0: ADMIN.
       x-prioritas: P0
-      x-status-integrasi: kandidat
+      x-status-integrasi: siap-integrasi
       x-role-aktual:
       - ADMIN
       x-role-frontend-p0:
@@ -1798,9 +1798,9 @@ paths:
 
         Akses aktual: ADMIN. Wajib menyelesaikan perubahan password jika diminta.
 
-        Prioritas P0; integrasi kandidat. Frontend P0: ADMIN.
+        Prioritas P0; integrasi siap-integrasi. Frontend P0: ADMIN.
       x-prioritas: P0
-      x-status-integrasi: kandidat
+      x-status-integrasi: siap-integrasi
       x-role-aktual:
       - ADMIN
       x-role-frontend-p0:
@@ -2529,9 +2529,9 @@ paths:
 
         Akses aktual: ADMIN. Wajib menyelesaikan perubahan password jika diminta.
 
-        Prioritas P0; integrasi kandidat. Frontend P0: ADMIN.
+        Prioritas P0; integrasi siap-integrasi. Frontend P0: ADMIN.
       x-prioritas: P0
-      x-status-integrasi: kandidat
+      x-status-integrasi: siap-integrasi
       x-role-aktual:
       - ADMIN
       x-role-frontend-p0:

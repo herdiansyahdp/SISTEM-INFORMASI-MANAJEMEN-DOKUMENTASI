@@ -3,10 +3,10 @@
 | Informasi | Keterangan |
 | --- | --- |
 | Versi | 1.0 |
-| Tanggal | 24 Desember 2026 |
+| Tanggal | 26 Desember 2026 |
 | Status | Rancangan arsitektur untuk ditinjau tim |
 | Dasar kebutuhan | [PRD v1.1](../planning/PRD.md) — penugasan sederhana |
-| Baseline kode | main pada commit 18f1d6fff0e429e5e08b49e2e66950b1e013cf44 |
+| Baseline kode | main pada commit 8b5fe5582bd33e521c3bd39d2b752ae4d71084c2 |
 
 Dokumen ini membedakan kondisi kode saat ini, rancangan frontend, dan perbaikan yang masih diperlukan untuk MVP. Gunakan [OpenAPI](../api/openapi.yaml) sebagai kontrak teknis yang telah diaudit secara statis dan [API Status](../api/API_STATUS.md) untuk memeriksa kesiapan operasi. Verifikasi runtime tetap diperlukan sebelum integrasi nyata.
 
@@ -246,12 +246,12 @@ Urutan normal route terlindungi adalah authenticate, requirePasswordChangeComple
 | Akses | Kondisi aktual | Target P0 |
 | --- | --- | --- |
 | Dashboard ADMIN | /dashboard/admin khusus ADMIN | Pertahankan. |
-| Dashboard ANGGOTA | /dashboard/me khusus ANGGOTA dengan memberId dari sesi | Pertahankan dan sinkronkan metrik untuk penugasan sederhana. |
-| Mutasi data manajemen | Umumnya dibatasi ADMIN | Verifikasi seluruh route mutasi. |
-| Daftar dan detail Assignment | Route baca terautentikasi, belum dibatasi kepemilikan | Filter berdasarkan memberId dari sesi atau batasi route umum untuk ADMIN dan sediakan akses pribadi yang sesuai. |
-| Route baca data manajemen lain | Sebagian terbuka untuk semua pengguna terautentikasi | Evaluasi dan batasi sesuai matriks akses PRD, terutama data anggota dan informasi yang tidak dibutuhkan ANGGOTA. |
+| Dashboard ANGGOTA | /dashboard/me khusus ANGGOTA dengan memberId dari sesi | Pertahankan metrik P0 yang telah terverifikasi BE-05. |
+| Mutasi data manajemen | Dibatasi ADMIN untuk operasi P0; PATCH akun hanya target ANGGOTA | Verifikasi target dan izin pada integrasi BE-04. |
+| Daftar dan detail Assignment | Hanya ADMIN (BE-03), ANGGOTA memakai /dashboard/me | Pertahankan pembatasan dan scope sesi. |
+| Route baca data manajemen lain | Tujuh route anggota, kegiatan, peralatan dan alokasi dibatasi ADMIN; katalog layanan baca saja tetap terautentikasi | Verifikasi MySQL BE-04 saat integrasi. |
 
-Pilihan bentuk endpoint penugasan pribadi ditetapkan ketika menyelaraskan kontrak API. Tidak ada endpoint baru yang dinyatakan tersedia oleh dokumen ini. Sampai perbaikan kepemilikan selesai, frontend anggota menggunakan dashboard pribadi dan tidak mengandalkan daftar Assignment global; ini hanya mitigasi UI, bukan perbaikan keamanan backend.
+Endpoint penugasan pribadi P0 adalah GET /dashboard/me. Pembatasan assignment global ditegakkan di backend dan telah diuji melalui dua akun anggota (BE-03); frontend tidak boleh mengakses daftar/detail assignment global sebagai ANGGOTA.
 
 ## 7. Konsistensi data dan transaksi
 
@@ -259,7 +259,7 @@ Pilihan bentuk endpoint penugasan pribadi ditetapkan ketika menyelaraskan kontra
 - Assignment service memakai transaksi ReadCommitted dan lock baris event/anggota dalam create/update untuk memeriksa data duplikat dan jadwal bertumpang tindih.
 - Event service menggunakan transaksi Serializable saat update/delete. Perubahan waktu kegiatan yang masih memiliki penugasan atau alokasi peralatan ditolak dengan EVENT_SCHEDULE_LOCKED.
 - EventEquipment service menggunakan transaksi Serializable dan lock event. Alokasi dengan pasangan eventId/equipmentId yang sama diperbarui melalui upsert; jumlah tidak ditambahkan otomatis ke alokasi lama.
-- Implementasi alokasi menghitung puncak penggunaan simultan kegiatan lain pada interval target `[startTime, endTime)`, bukan menjumlahkan seluruh overlap. Upsert mengganti kuantitas lama; verifikasi stock pada MySQL uji melalui BE-06.
+- Implementasi alokasi menghitung puncak penggunaan simultan kegiatan lain pada interval target `[startTime, endTime)`, bukan menjumlahkan seluruh overlap. Upsert mengganti kuantitas lama; verifikasi stok pada MySQL uji BE-06 telah lulus.
 - Frontend menampilkan hasil validasi backend dan tidak menggantikan transaksi ataupun constraint database untuk menjaga integritas.
 
 Detail ERD dan relasi akan dicatat terpisah dalam DATABASE_DESIGN.md. Tidak perlu mengubah schema atau menjalankan migrasi besar hanya karena penyusunan arsitektur ini.
@@ -296,11 +296,11 @@ Frontend boleh mulai dengan scaffold, routing, layout, dan mock sesuai kontrak. 
 
 | Prioritas | Temuan aktual | Tindakan selanjutnya |
 | --- | --- | --- |
-| P0 | Assignment umum belum membatasi kepemilikan. | Perbaiki otorisasi dan uji dua akun anggota yang berbeda, termasuk list/detail. |
-| P0 | Route baca manajemen dan target perubahan akun belum seluruhnya selaras matriks akses PRD. | Audit role dan objek yang boleh dibaca/diubah. |
-| P0 | listAccounts pada account.service.js memilih member.phone, tetapi model Member pada schema.prisma tidak memiliki field phone. | Verifikasi GET /api/admin/accounts menggunakan Prisma aktual; selaraskan select dengan schema atau putuskan kebutuhan field sebelum membuat migrasi. |
-| P0 | Dashboard memuat status dan metrik workflow penugasan yang belum mendukung perubahan status melalui API. | Gunakan informasi jadwal dan data yang andal untuk P0; jangan tampilkan konfirmasi, progres, atau notifikasi seolah tersedia. |
-| P0 | OpenAPI dan panduan lama perlu sinkronisasi detail kontrak. | Audit method, request, response, role, error, dan pagination; catat status endpoint. |
+| P0 | Assignment umum hanya ADMIN setelah BE-03; scope anggota terverifikasi. | Pertahankan kebijakan; ANGGOTA memakai /dashboard/me. |
+| P0 | Route baca manajemen dan target perubahan akun telah diselaraskan BE-04; regresi lulus. | Bukti runtime MySQL BE-04 belum tercatat; verifikasi saat integrasi. |
+| P0 | BE-02 menghapus select member.phone; GET /api/admin/accounts telah lulus Prisma nyata. | Pertahankan kontrak AccountListItem tanpa phone. |
+| P0 | Dashboard P0 telah diselaraskan BE-05 dengan jadwal; field workflow masih ada. | Hanya gunakan field P0, jangan tampilkan konfirmasi, progres, atau notifikasi seolah tersedia. |
+| P0 | OpenAPI dan panduan disinkronkan pada handover. | Cocokkan perilaku HTTP dengan schema saat integrasi UI dan catat temuan. |
 | P1 | EventTask, status history, dan workflow penerimaan belum terintegrasi penuh dengan Assignment CRUD. | Pertahankan kode yang ada; kerjakan setelah P0 stabil apabila diperlukan. |
 
 ## 10. Pengujian dan batas dokumen
@@ -311,7 +311,7 @@ Frontend boleh mulai dengan scaffold, routing, layout, dan mock sesuai kontrak. 
 - Uji jalur integrasi frontend dengan dua sesi berbeda dan keadaan loading, kosong, gagal, serta sukses.
 - Jalankan test backend dan skenario PRD sebelum menyatakan siap demo.
 
-Dokumen ini hasil audit statis terhadap baseline kode. Aplikasi, migrasi, pengujian runtime, dan rendering diagram di GitHub belum dijalankan dalam penyusunan dokumen. Keputusan frontend merupakan rencana berdasarkan PRD, bukan fitur yang telah tersedia.
+Dokumen ini diselaraskan dengan baseline handover dan hasil runtime lokal yang tercatat pada API Status. Tidak ada pengujian tambahan pada revisi dokumentasi ini; frontend dan rendering diagram di GitHub belum diverifikasi.
 
 ## 11. Referensi internal
 

@@ -2,6 +2,20 @@
 
 Dokumentasi ini menjadi referensi bersama untuk pengembangan MVP penugasan sederhana, dari kebutuhan produk hingga pengujian integrasi. Mulai dari dokumen yang sesuai dengan tanggung jawab masing-masing.
 
+## Handover frontend
+
+Baseline backend main `8b5fe55`, 26 Desember 2026. Pengujian terakhir: 192 lulus, 0 gagal, 8 integrasi opt-in dilewati; lifecycle autentikasi MySQL 1/1 lulus terpisah. Backend telah memiliki modul inti MVP, namun integrasi UI dan verifikasi BE-04 masih terbuka. Tidak perlu menunggu keduanya untuk membuat frontend.
+
+| Tahap frontend | Cara mulai |
+| --- | --- |
+| 1. Scaffold dan sesi | Siapkan React + Vite + TypeScript, HTTP client dengan base URL `http://localhost:3000/api`, layout ADMIN/ANGGOTA dan route guard. Hubungkan POST /auth/login, GET /auth/me, PATCH /auth/me/password, POST /auth/logout. |
+| 2. Dashboard | Hubungkan GET /dashboard/admin dan GET /dashboard/me untuk field P0 saja; jangan menambah workflow konfirmasi/notifikasi. |
+| 3. Akun dan penugasan | GET/POST /admin/accounts dan GET/POST /assignments serta GET /assignments/{id} siap dihubungkan pada data uji yang valid. Form yang memerlukan ID dari modul kandidat dapat menggunakan mock satu alur penuh sampai data nyata tersedia. |
+| 4. Anggota, kegiatan, peralatan | Buat form/tabel dengan fixture sesuai OpenAPI; verifikasi operasi kandidat dan delapan route BE-04 sebelum mengganti mock. POST alokasi alat telah teruji, tetapi gunakan ID nyata dan jangan mencampur dengan fixture. |
+| 5. Integrasi bersama | Uji tiap modul dengan dua role, status HTTP, validasi form, empty/loading/error, dan refresh data setelah mutasi. Setelah lulus, nonaktifkan mock pada alur tersebut. |
+
+Sumber acuan: [Frontend Guide](guides/FRONTEND_GUIDE.md) untuk implementasi, [OpenAPI](api/openapi.yaml) untuk tipe dan request/response, [API Status](api/API_STATUS.md) untuk kesiapan setiap operasi, [Integration Guide](guides/INTEGRATION_GUIDE.md) untuk pengujian bersama. Gunakan pengetahuan dari ketiganya; jangan menambahkan endpoint atau data P1 yang tidak tersedia. Simpan token dan kredensial asli di lingkungan lokal, bukan fixture atau repository.
+
 ## 1. Daftar dokumentasi
 
 ### Perencanaan produk

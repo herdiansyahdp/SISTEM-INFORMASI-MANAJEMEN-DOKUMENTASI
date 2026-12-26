@@ -3,8 +3,8 @@
 | Informasi | Keterangan |
 | --- | --- |
 | Versi | 1.1 |
-| Tanggal revisi | 25 Desember 2026 |
-| Baseline | main pada commit `82907cc1922844a8e447aebd58ca2d6d22c4ae88` |
+| Tanggal revisi | 26 Desember 2026 |
+| Baseline | main pada commit `8b5fe5582bd33e521c3bd39d2b752ae4d71084c2` |
 | Ruang lingkup | Penugasan sederhana untuk MVP (P0) |
 | Status | Rencana implementasi; folder frontend belum tersedia pada baseline |
 
@@ -116,13 +116,13 @@ Base URL sudah mengandung /api. Path di bawah relatif terhadap base URL. Gunakan
 | Profil / validasi sesi | `GET /auth/me` | data berisi profil; gunakan role dan mustChangePassword. |
 | Ganti password | `PATCH /auth/me/password` | currentPassword dan newPassword, data.message. |
 | Logout | `POST /auth/logout` | Cabut token melalui backend; data.message. |
-| Daftar dan pengelolaan akun | `GET /admin/accounts`, `POST /admin/accounts`, `PATCH /admin/accounts/{id}` | Daftar akun telah lulus pengujian BE-02 dan siap dihubungkan; PATCH dibatasi pada akun ANGGOTA, menunggu verifikasi BE-04. UI mengelola anggota saja, tanpa mengubah akun ADMIN. |
+| Daftar dan pengelolaan akun | `GET /admin/accounts`, `POST /admin/accounts`, `PATCH /admin/accounts/{id}` | Daftar akun BE-02 dan pembuatan akun BE-07 siap dihubungkan; PATCH dibatasi pada akun ANGGOTA, pengujian khusus target ADMIN BE-04 belum tercatat. UI mengelola anggota saja, tanpa mengubah akun ADMIN. |
 | Daftar dan pengelolaan anggota | `GET /members`, `POST /members`, `GET /members/{id}`, `PUT /members/{id}`, `DELETE /members/{id}` | Dua route baca dibatasi ADMIN, menunggu verifikasi BE-04. Status ketersediaan dihitung backend. |
 | Pilihan layanan kegiatan | `GET /services` | data.items, tanpa pagination. Jangan buat CRUD layanan. |
 | Daftar dan pengelolaan kegiatan | `GET /events`, `POST /events`, `GET /events/{id}`, `PUT /events/{id}`, `DELETE /events/{id}` | Route baca dibatasi ADMIN, menunggu verifikasi BE-04. Gunakan serviceIds saat create/update. |
-| Daftar dan pengelolaan penugasan ADMIN | `GET /assignments`, `POST /assignments`, `GET /assignments/{id}`, `PUT /assignments/{id}`, `DELETE /assignments/{id}` | Daftar/detail ADMIN telah lulus BE-03 dan siap dihubungkan; ANGGOTA tidak menggunakan endpoint global. |
+| Daftar dan pengelolaan penugasan ADMIN | `GET /assignments`, `POST /assignments`, `GET /assignments/{id}`, `PUT /assignments/{id}`, `DELETE /assignments/{id}` | Daftar/detail dan pembuatan penugasan ADMIN telah lulus BE-03 dan siap dihubungkan; ANGGOTA tidak menggunakan endpoint global. |
 | Daftar dan pengelolaan peralatan | `GET /equipment`, `POST /equipment`, `GET /equipment/{id}`, `PUT /equipment/{id}`, `DELETE /equipment/{id}` | Route baca dibatasi ADMIN, menunggu verifikasi BE-04. totalQuantity bukan stok tersisa untuk semua jadwal. |
-| Alokasi alat pada detail kegiatan | `GET /events/{eventId}/equipment`, `POST /events/{eventId}/equipment`, `DELETE /events/{eventId}/equipment/{equipmentId}` | GET items tanpa pagination, POST upsert 200 mengganti quantity. Route baca dibatasi ADMIN, menunggu verifikasi BE-04. |
+| Alokasi alat pada detail kegiatan | `GET /events/{eventId}/equipment`, `POST /events/{eventId}/equipment`, `DELETE /events/{eventId}/equipment/{equipmentId}` | GET items tanpa pagination, POST upsert 200 mengganti quantity dan telah lulus BE-06. Route baca dibatasi ADMIN, menunggu verifikasi BE-04. |
 | Dashboard ADMIN | `GET /dashboard/admin` | Siap dihubungkan untuk field P0: upcomingEventsCount, activeAssignmentsCount, membersByStatus, dan lowStockEquipment (BE-05 lulus). |
 | Dashboard / tugas pribadi ANGGOTA | `GET /dashboard/me` | Siap dihubungkan untuk upcomingAssignments, activeAssignments dan jadwal (BE-05 lulus). Identitas anggota berasal dari sesi, bukan query memberId. |
 
@@ -228,7 +228,7 @@ Format waktu ISO 8601 menjadi waktu yang dipahami pengguna (zona WIB untuk demo 
 
 1. Gunakan contoh OpenAPI sebagai fixture JSON yang mengikuti schema, termasuk enum, nullable, pagination, dan envelope. Siapkan data fiktif untuk ADMIN serta dua ANGGOTA yang berbeda.
 2. Pisahkan mode mock dari mode API nyata pada lapisan API/adapter. Pilih konfigurasi development per domain agar halaman tidak bergantung pada sumber data.
-3. Gunakan API nyata untuk daftar akun sesuai AccountListItem tanpa phone setelah verifikasi BE-02. Gunakan mock daftar/detail assignment dan route yang masih perlu verifikasi akses.
+3. Gunakan API nyata untuk autentikasi, dashboard, daftar/pembuatan akun, daftar/detail/pembuatan assignment (ADMIN) dan POST alokasi alat berdasarkan API Status. Gunakan mock untuk operasi kandidat atau perlu verifikasi akses; pastikan sumber data satu alur konsisten.
 4. Uji UI terhadap data kosong, error validasi, konflik dan sesi, selain happy path. Jangan menggunakan data mock sebagai bukti hak akses server.
 5. Jangan mencampur ID fixture dengan ID backend nyata. Untuk satu alur yang saling terkait, gunakan sumber data konsisten (misalnya seluruh CRUD penugasan mock hingga daftar/detail bisa dibaca aman). Jangan melakukan mutasi nyata lalu menampilkan daftar mock seolah hasilnya aktual.
 6. Mock auth menggunakan identitas dan token simulasi hanya di development. Beralih ke auth nyata sebelum pengujian integrasi dan bersihkan data/sesi mock. Jangan meneruskan token fiktif ke backend.
@@ -248,8 +248,8 @@ Gunakan rancangan UI/UX tim sebagai acuan. Tim frontend menentukan detail visual
 
 | Tahap | Pekerjaan frontend | Dependensi / verifikasi |
 | --- | --- | --- |
-| 1 | Scaffold, layout, routing, login, profil, ganti password, logout | Backend seed dan auth; mock terlebih dahulu jika diperlukan. |
-| 2 | Halaman anggota, akun, katalog layanan | Daftar akun siap-integrasi; verifikasi akses data dan target akun. |
+| 1 | Scaffold, layout, routing, login, profil, ganti password, logout | Backend seed dan auth telah lulus BE-01/07; mulai dari API nyata dengan akun uji. |
+| 2 | Halaman anggota, akun, katalog layanan | Daftar/pembuatan akun siap-integrasi; verifikasi akses data dan target akun BE-04 sebelum mengaktifkan modul lain. |
 | 3 | Kegiatan dan detailnya | Validasi waktu/layanan dan konflik jadwal. |
 | 4 | Penugasan sederhana admin dan tugas pribadi anggota | Perbaikan akses penugasan; /dashboard/me untuk anggota. |
 | 5 | Master peralatan dan alokasi alat | Jalur POST upsert dan 409 persediaan, review akses baca. |

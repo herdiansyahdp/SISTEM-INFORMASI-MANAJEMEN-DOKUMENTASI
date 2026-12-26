@@ -53,14 +53,13 @@ Jangan commit `.env`, password, token, atau URL database berisi kredensial.
 Setelah memastikan database tujuan benar:
 
 ```powershell
+npx prisma migrate deploy
 npm run prisma:generate
-npx prisma migrate status
-npm run prisma:migrate
 npm run prisma:seed
 npm run dev
 ```
 
-**Catatan seed:** BE-01 masih perlu diperbaiki. Seed pada database baru belum menjamin akun awal memiliki role ADMIN karena default role skema adalah ANGGOTA. Verifikasi hasil seed dan selesaikan perbaikan BE-01 sebelum menggunakan akun tersebut untuk pengujian admin. Jangan mengubah role akun lain secara massal.
+**Catatan seed:** BE-01 telah lulus pada database uji baru; seed akun awal memakai role ADMIN eksplisit dan tidak mengubah akun yang sudah ada. BE-07 menambah migrasi sesi yang wajib diterapkan sebelum menjalankan backend terbaru. Verifikasi role akun lokal; jangan mengubah role akun lain secara massal.
 
 Pemeriksaan HTTP dari terminal lain (sesuaikan port):
 
@@ -136,7 +135,7 @@ Role ADMIN mengelola data operasional; ANGGOTA mengakses penugasan pribadinya se
 
 - Data Member dan akun User memiliki tanggung jawab berbeda. Hubungkan akun anggota dengan Member sesuai model relasi.
 - Alur manajemen akun anggota tidak boleh digunakan untuk mengubah akun ADMIN tanpa kebijakan eksplisit.
-- Periksa BE-02: query daftar akun meminta field member.phone yang tidak tersedia pada skema; sesuaikan query dan DTO dengan kontrak.
+- BE-02 telah menghapus select member.phone; daftar akun telah lulus verifikasi Prisma nyata. Pertahankan DTO sesuai kontrak.
 - Periksa relasi sebelum menghapus anggota. Jangan menghapus data akun atau histori secara otomatis untuk memaksakan penghapusan.
 
 ### 5.2 Kegiatan dan penugasan
@@ -211,13 +210,12 @@ Keberadaan file tes tidak membuktikan hasil lulus. Catat perintah, konfigurasi u
 
 Gunakan daftar BE-01 sampai BE-08 di [Status API](../api/API_STATUS.md) sebagai daftar pekerjaan; tidak perlu menduplikasinya di sini.
 
-Urutan yang disarankan:
+Prioritas setelah handover:
 
-1. Perbaiki seed admin dan uji fondasi autentikasi.
-2. Perbaiki daftar akun dan sepakati kebijakan role/resource, termasuk akses penugasan.
-3. Verifikasi CRUD anggota, kegiatan, penugasan, dan alokasi beserta konflik bisnis.
-4. Selaraskan metrik dashboard dengan kebutuhan MVP.
-5. Jalankan pengujian integrasi P0. Tunda perluasan fitur P1 sampai disepakati.
+1. Gunakan modul inti yang telah lulus verifikasi bersama frontend, dimulai dari auth dan dashboard.
+2. Catat hasil verifikasi BE-04 saat integrasi serta uji operasi kandidat sebelum mengganti mock.
+3. Pertahankan kontrak dan fokus pada temuan integrasi nyata; hindari refaktor dan fitur baru yang tidak diperlukan.
+4. Tinjau audit dependency dan kebijakan deployment sebelum menyatakan siap produksi. Tunda P1 hingga disepakati.
 
 Untuk setiap perubahan backend:
 
