@@ -51,6 +51,20 @@ export function isoToWibInputValue(iso: string): string {
 }
 
 /**
+ * Format durasi antara dua timestamp ISO 8601 dalam bahasa Indonesia.
+ */
+export function formatDuration(startIso: string, endIso: string): string {
+  const diffMs = Date.parse(endIso) - Date.parse(startIso);
+  if (Number.isNaN(diffMs) || diffMs <= 0) return "—";
+  const totalMinutes = Math.round(diffMs / 60_000);
+  const hours = Math.floor(totalMinutes / 60);
+  const minutes = totalMinutes % 60;
+  if (hours === 0) return `${minutes} menit`;
+  if (minutes === 0) return `${hours} jam`;
+  return `${hours} jam ${minutes} menit`;
+}
+
+/**
  * Konversi nilai input datetime-local (diasumsikan WIB) menjadi ISO 8601 ber-offset +07:00.
  */
 export function wibInputValueToIso(value: string): string {
