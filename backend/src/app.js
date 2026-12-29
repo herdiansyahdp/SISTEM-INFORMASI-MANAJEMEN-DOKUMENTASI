@@ -28,6 +28,7 @@ import { createDashboardService } from './services/dashboard.service.js';
 
 import { prisma } from './config/prisma.js';
 import { env } from './config/env.js';
+import { createCorsOptions } from './config/cors.js';
 import { errorHandler } from './middlewares/errorHandler.js';
 import { createAuthenticate } from './middlewares/authenticate.js';
 
@@ -51,7 +52,7 @@ export function createApp({ prismaClient = prisma, config = env } = {}) {
   const app = express();
 
   app.use(helmet());
-  app.use(cors());
+  app.use(cors(createCorsOptions(config)));
   app.use(express.json({ limit: '1mb' }));
 
   app.use('/api/health', healthRouter);
