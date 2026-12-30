@@ -57,7 +57,9 @@ export function createApp({ prismaClient = prisma, config = env } = {}) {
   app.use(cors(createCorsOptions(config)));
   app.use(express.json({ limit: '1mb' }));
 
-  app.use('/api/health', healthRouter);
+  app.use('/api', healthRouter({
+    prismaClient,
+  }));
   app.use('/api/auth', authRouter({
     authService,
     authenticate: authenticateMiddleware,

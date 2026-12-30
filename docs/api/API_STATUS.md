@@ -2,46 +2,49 @@
 
 | Informasi | Keterangan |
 | --- | --- |
-| Versi dokumen | 1.1 |
-| Tanggal | 26 Desember 2026 |
-| Baseline | main pada commit `8b5fe5582bd33e521c3bd39d2b752ae4d71084c2` (handover) |
-| Kontrak | [OpenAPI 3.2.0](openapi.yaml) (format OpenAPI 3.0.3) |
+| Versi dokumen | 1.2 |
+| Tanggal | 30 Desember 2026 |
+| Baseline | Branch `feat/backend-health-readiness` dari commit `432ee81` |
+| Kontrak | [OpenAPI 3.3.0](openapi.yaml) (format OpenAPI 3.0.3) |
 | Ruang lingkup | [PRD v1.1](../planning/PRD.md) — penugasan sederhana |
-| Hasil verifikasi | Regresi lokal 192 lulus, 0 gagal, 8 integrasi opt-in dilewati; BE-07 integrasi dijalankan terpisah 1/1 lulus. |
+| Hasil verifikasi | Lima tes health dan readiness lulus. Dari 264 tes regresi lokal, 255 lulus, 0 gagal dan 9 tes integrasi database dilewati. |
 
-Dokumen ini menjadi daftar kerja bersama backend dan frontend. OpenAPI mendefinisikan bentuk request/response, sedangkan API Status menunjukkan status integrasi dan pengujian yang masih diperlukan. Status di bawah disalin dari atribut x-status-integrasi pada OpenAPI versi 3.2.0 yang telah di-merge; perubahan status berikutnya harus disinkronkan di kedua dokumen.
+OpenAPI mendefinisikan permintaan dan respons API. Matriks ini mengikuti atribut `x-status-integrasi` pada setiap operasi. Perbarui kedua dokumen saat status berubah.
 
 ## 1. Ringkasan
 
 | Status | Jumlah | Makna dan tindakan frontend |
 | --- | ---: | --- |
-| kandidat | 14 | Kontrak cocok dengan audit statis. Siapkan UI, mock sesuai kontrak, uji API lokal sebelum mengaktifkan integrasi nyata. |
+| kandidat | 13 | Kontrak cocok dengan audit statis. Siapkan UI, mock sesuai kontrak, uji API lokal sebelum mengaktifkan integrasi nyata. |
 | perlu-review-akses | 8 | Pembatasan akses/objek telah diterapkan, tetapi bukti integrasi MySQL tertentu belum lengkap. Gunakan mock atau data uji lokal untuk pengembangan ADMIN; jangan rilis sebelum server aman. |
 | terblokir | 0 | Masalah akses atau verifikasi perbaikan yang belum selesai. Gunakan mock sementara untuk UI ADMIN; jangan gunakan endpoint terblokir dalam demo final. |
-| siap-integrasi | 12 | Backend telah lulus pengujian runtime terkait; siap dihubungkan oleh frontend sesuai role dan kontrak. Belum berarti UI terintegrasi atau siap produksi. |
+| siap-integrasi | 14 | Backend telah lulus pengujian runtime terkait; siap dihubungkan oleh frontend sesuai role dan kontrak. Belum berarti UI terintegrasi atau siap produksi. |
 | terbatas | 0 | Response ada, tetapi UI P0 hanya memakai field yang selaras dengan penugasan sederhana. |
 | di-luar-p0 | 5 | Pekerjaan P1; tidak dibutuhkan frontend MVP. |
-| **Total** | **39** | **34 operasi P0, 5 operasi P1.** |
+| **Total** | **40** | **35 operasi P0, 5 operasi P1.** |
 
 **Status siap-integrasi ditetapkan berdasarkan hasil pengujian aktual.** Daftar akun (main 8b76f69) serta daftar/detail penugasan ADMIN (main 2200dc3) telah lulus verifikasi MySQL uji pada 25 Desember 2026. Dashboard ADMIN dan ANGGOTA (main 55b63d1) lulus 9 tes dan 1 integrasi MySQL pada 26 Desember 2026 untuk field P0 saja. Pembuatan penugasan (BE-03), upsert alokasi (BE-06), serta login, me, perubahan password, logout dan pembuatan akun (BE-07) juga lulus alur MySQL terkait. Operasi lain mengikuti status masing-masing; tidak semua integrasi dijalankan ulang setelah migrasi sesi.
 
 ### Akses dan URL
 
 - Base URL lokal: `http://localhost:3000/api`. Tabel hanya menuliskan path relatif ke base URL; jangan menggandakan /api.
-- PUBLIK: health dan login. Operasi lain memakai header `Authorization: Bearer <accessToken>`.
+- Akses publik mencakup `/health`, `/ready` dan `/auth/login`. Operasi lain memakai header `Authorization: Bearer <accessToken>`.
 - Role aktual menunjukkan middleware pada kode yang diaudit beserta perubahan yang telah dicatat, bukan klaim semua pengujian akses lulus. Kolom UI P0 adalah penggunaan yang diperbolehkan menurut rancangan frontend PRD.
 - ANGGOTA tidak boleh menggunakan endpoint manajemen global untuk mengambil penugasan/data anggota lain. Dashboard pribadi menggunakan memberId dari sesi.
 - Notasi `{id}`, `{eventId}`, dan `{equipmentId}` merupakan parameter path, bukan query. ID diperoleh dari API; jangan hardcode ID contoh.
 
 ## 2. Matriks endpoint
 
-Seluruh 39 operasi berikut bersumber dari OpenAPI saat ini. Detail jenis data, kode error per operasi, request dan example dapat dilihat pada file tersebut.
+Seluruh 40 operasi berikut bersumber dari OpenAPI saat ini. Detail jenis data, kode error per operasi, request dan example dapat dilihat pada file tersebut.
 
 ### 1. Health
 
 | Method | Path | Role aktual | UI P0 | Status | Tindakan / catatan |
 | --- | --- | --- | --- | --- | --- | --- |
-| GET | `/health` | PUBLIK | PUBLIK | kandidat (P0) | Periksa status ok, service simdok-api, timestamp; bukan health database. |
+| GET | `/health` | PUBLIK | PUBLIK | siap-integrasi (P0) | HTTP 200 dengan `status: ok` saat aplikasi merespons tanpa mengakses database. |
+| GET | `/ready` | PUBLIK | PUBLIK | siap-integrasi (P0) | HTTP 200 dengan `ready` dan `connected` jika SELECT 1 berhasil. HTTP 503 dengan `not_ready` dan `unavailable` jika pemeriksaan gagal atau melebihi 3 detik. |
+
+Pengujian lokal pada 30 Desember 2026 menunjukkan bahwa `/health` tetap merespons saat MySQL mati. Pada kondisi yang sama, `/ready` mengembalikan 503, lalu 200 setelah MySQL aktif. Tes otomatis juga mencakup batas waktu dan memastikan respons tidak memuat detail kesalahan internal.
 
 ### 2. Auth
 
@@ -167,7 +170,7 @@ Tidak perlu menunggu satu tahap selesai untuk mulai membuat UI tahap berikutnya.
 ### 5.1 Data mock
 
 1. Gunakan schema dan example dari [openapi.yaml](openapi.yaml) sebagai dasar tipe TypeScript dan fixture, bukan seluruh kolom Prisma.
-2. Simulasikan status HTTP serta envelope yang sama. Sukses bisnis berbentuk `{ success: true, data: ... }`; health tidak memiliki envelope. Daftar berpaginasi menggunakan `data.items` dan `data.pagination`. Katalog layanan dan alokasi per event hanya `data.items`.
+2. Simulasikan status HTTP serta envelope yang sama. Sukses bisnis berbentuk `{ success: true, data: ... }`; `/health` dan `/ready` mengembalikan objek langsung tanpa pembungkus, termasuk pada respons 503. Daftar berpaginasi menggunakan `data.items` dan `data.pagination`. Katalog layanan dan alokasi per event hanya `data.items`.
 3. Buat data terpisah untuk akun ADMIN dan dua ANGGOTA berbeda. ID contoh bersifat simulasi, bukan konstanta produksi. Jangan memasukkan token/kredensial asli ke fixture.
 4. Daftar akun mengikuti AccountListItem tanpa phone dan telah lulus verifikasi backend; daftar/detail assignment umum siap dihubungkan khusus UI ADMIN (BE-03).
 5. Uji loading, empty state, sukses, 400, 401, 403, 404, 409 dan 500 sesuai kemungkinan operasi.

@@ -1,11 +1,11 @@
 openapi: 3.0.3
 info:
   title: SIMDOK API
-  version: 3.2.0
+  version: 3.3.0
   description: |-
-    Kontrak API untuk handover MVP berdasarkan main 8b5fe5582bd33e521c3bd39d2b752ae4d71084c2 dan PRD penugasan sederhana, 26 Desember 2026. Sebanyak 39 operasi tersedia; 12 siap-integrasi untuk pengembangan lokal berdasarkan bukti runtime yang tercatat. Status tiap operasi tetap menjadi acuan.
+    Kontrak API SIMDOK per 30 Desember 2026. Dari 40 operasi, 14 siap diintegrasikan di lingkungan lokal. Lihat status tiap operasi sebelum menghubungkan frontend.
 
-    Base URL memuat /api; jangan menambahkan /api dua kali. Sukses bisnis {success: true, data: ...}; health merupakan pengecualian. Error {success: false, error: {code, message, details?}}. details umumnya hanya pada validasi Zod. Seluruh endpoint terlindungi menggunakan JWT Bearer; 401 MUST_CHANGE_PASSWORD diarahkan ke halaman ganti password (bukan logout); 401 INVALID_CURRENT_PASSWORD ditampilkan pada form.
+    Base URL memuat /api; jangan menambahkan /api dua kali. Sukses bisnis {success: true, data: ...}; GET /health dan GET /ready memakai respons langsung, termasuk saat /ready mengembalikan 503. Error {success: false, error: {code, message, details?}}. details umumnya hanya pada validasi Zod. Operasi yang memerlukan autentikasi menggunakan JWT Bearer. 401 MUST_CHANGE_PASSWORD diarahkan ke halaman ganti password (bukan logout); 401 INVALID_CURRENT_PASSWORD ditampilkan pada form.
 
     Arti x-status-integrasi: siap-integrasi = pengujian backend runtime terkait telah lulus, frontend dapat menghubungkan sesuai kontrak; kandidat = bentuk kontrak sesuai audit statis, uji runtime sebelum dipakai; perlu-review-akses = pembatasan role/objek memerlukan verifikasi runtime tambahan; terblokir = masalah implementasi atau keamanan, mock dulu; terbatas = hanya sebagian data sesuai P0; di-luar-p0 = fitur P1. x-role-aktual menunjukkan middleware yang ada, bukan target keamanan. x-role-frontend-p0 adalah acuan penggunaan UI, bukan kontrol akses server. x-error-codes merangkum kode error yang dipetakan di implementasi; error tak tertangani menjadi INTERNAL_SERVER_ERROR.
 
@@ -37,13 +37,13 @@ paths:
       operationId: getHealth
       summary: Pemeriksaan aplikasi HTTP
       description: |-
-        Bukan pemeriksaan koneksi database.
+        Memeriksa respons HTTP aplikasi tanpa mengakses database.
 
         Endpoint publik.
 
-        Prioritas P0; integrasi kandidat. Frontend P0: PUBLIK.
+        Prioritas P0. Siap diintegrasikan secara lokal.
       x-prioritas: P0
-      x-status-integrasi: kandidat
+      x-status-integrasi: siap-integrasi
       x-role-aktual:
       - PUBLIK
       x-role-frontend-p0:
@@ -61,6 +61,72 @@ paths:
                 service: simdok-api
                 timestamp: '2026-12-24T10:00:00.000Z'
       x-error-codes: {}
+  /ready:
+    get:
+      tags: [Health]
+      operationId: getReadiness
+      summary: Periksa kesiapan koneksi database
+      description: |-
+        Endpoint publik ini menjalankan SELECT 1 melalui Prisma. Jika kueri gagal
+        atau tidak selesai dalam 3 detik, API mengembalikan 503 tanpa rincian
+        kesalahan internal. Pemeriksaan ini tidak memvalidasi tabel atau migrasi.
+      x-prioritas: P0
+      x-status-integrasi: siap-integrasi
+      x-role-aktual: [PUBLIK]
+      x-role-frontend-p0: [PUBLIK]
+      security: []
+      responses:
+        '200':
+          description: Database merespons pemeriksaan.
+          content:
+            application/json:
+              schema:
+                type: object
+                required: [status, service, database, timestamp]
+                properties:
+                  status:
+                    type: string
+                    enum: [ready]
+                  service:
+                    type: string
+                    enum: [simdok-api]
+                  database:
+                    type: string
+                    enum: [connected]
+                  timestamp:
+                    type: string
+                    format: date-time
+              example:
+                status: ready
+                service: simdok-api
+                database: connected
+                timestamp: '2026-12-30T03:48:05.296Z'
+        '503':
+          description: Pemeriksaan gagal atau melewati batas waktu.
+          content:
+            application/json:
+              schema:
+                type: object
+                required: [status, service, database, timestamp]
+                properties:
+                  status:
+                    type: string
+                    enum: [not_ready]
+                  service:
+                    type: string
+                    enum: [simdok-api]
+                  database:
+                    type: string
+                    enum: [unavailable]
+                  timestamp:
+                    type: string
+                    format: date-time
+              example:
+                status: not_ready
+                service: simdok-api
+                database: unavailable
+                timestamp: '2026-12-30T03:48:05.296Z'
+      x-error-codes: {}
   /auth/login:
     post:
       tags:
@@ -72,7 +138,7 @@ paths:
 
         Endpoint publik.
 
-        Prioritas P0; integrasi siap-integrasi. Frontend P0: PUBLIK.
+        Prioritas P0. Siap diintegrasikan secara lokal.
       x-prioritas: P0
       x-status-integrasi: siap-integrasi
       x-role-aktual:
