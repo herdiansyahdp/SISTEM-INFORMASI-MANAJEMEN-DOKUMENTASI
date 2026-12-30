@@ -7,6 +7,19 @@ const schema = z.object({
   DATABASE_URL: z.string().trim().min(1),
   JWT_SECRET: z.string().min(32),
   JWT_EXPIRES_IN: z.string().regex(/^[1-9]\d*[smhd]$/).default('8h'),
+  LOGIN_RATE_LIMIT_WINDOW_MS: z.coerce
+    .number()
+    .int()
+    .positive()
+    .max(86400000)
+    .default(900000),
+
+  LOGIN_RATE_LIMIT_MAX: z.coerce
+    .number()
+    .int()
+    .positive()
+    .max(100)
+    .default(5),
   CORS_ORIGIN: z.string()
     .trim()
     .min(1)
