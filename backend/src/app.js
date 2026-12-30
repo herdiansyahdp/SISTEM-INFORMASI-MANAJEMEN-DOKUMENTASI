@@ -25,6 +25,7 @@ import { createServiceService } from './services/service.service.js';
 import { createEquipmentService } from './services/equipment.service.js';
 import { createEventEquipmentService } from './services/event-equipment.service.js';
 import { createDashboardService } from './services/dashboard.service.js';
+import { createLoginRateLimiter } from './middlewares/rateLimit.js';
 
 import { prisma } from './config/prisma.js';
 import { env } from './config/env.js';
@@ -48,6 +49,7 @@ export function createApp({ prismaClient = prisma, config = env } = {}) {
     database: prismaClient,
     config,
   });
+  const loginRateLimiter = createLoginRateLimiter(config);
 
   const app = express();
 
@@ -59,6 +61,7 @@ export function createApp({ prismaClient = prisma, config = env } = {}) {
   app.use('/api/auth', authRouter({
     authService,
     authenticate: authenticateMiddleware,
+    loginRateLimiter,
   }));
   app.use('/api/events/:eventId/equipment', eventEquipmentRouter({
     eventEquipmentService,

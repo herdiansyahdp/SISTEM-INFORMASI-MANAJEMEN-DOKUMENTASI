@@ -22,6 +22,50 @@ function expectInvalid(overrides, field) {
 }
 
 describe('Environment Configuration', () => {
+  it('applies default login rate limit values', () => {
+    const result = parseEnv(validEnv);
+
+    assert.equal(result.LOGIN_RATE_LIMIT_WINDOW_MS, 900000);
+    assert.equal(result.LOGIN_RATE_LIMIT_MAX, 5);
+  });
+
+  it('accepts custom login rate limit values', () => {
+    const result = parseEnv({
+      ...validEnv,
+      LOGIN_RATE_LIMIT_WINDOW_MS: '60000',
+      LOGIN_RATE_LIMIT_MAX: '10',
+    });
+
+    assert.equal(result.LOGIN_RATE_LIMIT_WINDOW_MS, 60000);
+    assert.equal(result.LOGIN_RATE_LIMIT_MAX, 10);
+  });
+
+  it('rejects invalid login rate limit windows', () => {
+    for (const value of ['0', '-1', 'abc', '1.5', '86400001']) {
+      expectInvalid({
+        LOGIN_RATE_LIMIT_WINDOW_MS: value,
+      }, 'LOGIN_RATE_LIMIT_WINDOW_MS');
+    }
+  });
+
+  it('rejects invalid login rate limit maximums', () => {
+    for (const value of ['0', '-1', 'abc', '1.5', '101']) {
+      expectInvalid({
+        LOGIN_RATE_LIMIT_MAX: value,
+      }, 'LOGIN_RATE_LIMIT_MAX');
+    }
+  });
+
+  it('accepts maximum login rate limit boundaries', () => {
+    const result = parseEnv({
+      ...validEnv,
+      LOGIN_RATE_LIMIT_WINDOW_MS: '86400000',
+      LOGIN_RATE_LIMIT_MAX: '100',
+    });
+
+    assert.equal(result.LOGIN_RATE_LIMIT_WINDOW_MS, 86400000);
+    assert.equal(result.LOGIN_RATE_LIMIT_MAX, 100);
+  });
   it('accepts valid environment variables', () => {
     const result = parseEnv(validEnv);
 
