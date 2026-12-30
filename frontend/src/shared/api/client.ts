@@ -1,29 +1,30 @@
 import axios from "axios";
 import { parseApiError, type ApiError } from "./errors";
 
-const DEFAULT_API_BASE_URL = "http://localhost:3000/api";
+// Cookie HttpOnly harus tetap pada origin halaman, juga saat build lama
+// masih menyediakan URL absolut backend melalui environment Netlify.
+const base = import.meta.env.VITE_API_BASE_URL;
+export const API_BASE_URL = base?.startsWith("/") && !base.startsWith("//")
+  ? base.replace(/\/+$/, "")
+  : "/api";
 
-export const API_BASE_URL = (
-  import.meta.env.VITE_API_BASE_URL || DEFAULT_API_BASE_URL
-).replace(/\/+$/, "");
-
-type TokenGetter = () => string | null;
+type UserIdGetter = () => number | null;
 type SessionHandler = (error: ApiError) => void;
 
-let getAccessToken: TokenGetter = () => null;
+let getUserId: UserIdGetter = () => null;
 let onSessionInvalid: SessionHandler | null = null;
 let onMustChangePassword: SessionHandler | null = null;
 
 /**
- * Hubungkan HTTP client dengan state token in-memory di AuthProvider.
+ * Hubungkan HTTP client dengan identitas akun aktif di AuthProvider.
  * Token tidak pernah disimpan di localStorage/sessionStorage atau URL.
  */
 export function configureApiAuth(handlers: {
-  getToken: TokenGetter;
+  getUserId: UserIdGetter;
   onSessionInvalid: SessionHandler;
   onMustChangePassword: SessionHandler;
 }) {
-  getAccessToken = handlers.getToken;
+  getUserId = handlers.getUserId;
   onSessionInvalid = handlers.onSessionInvalid;
   onMustChangePassword = handlers.onMustChangePassword;
 }
@@ -38,16 +39,15 @@ export const apiClient = axios.create({
   baseURL: API_BASE_URL,
   headers: {
     "Content-Type": "application/json",
+    "X-Simdok-Session": "cookie",
     Accept: "application/json",
   },
   timeout: 15000,
 });
 
 apiClient.interceptors.request.use((config) => {
-  const token = getAccessToken();
-  if (token) {
-    config.headers.Authorization = `Bearer ${token}`;
-  }
+  const id = getUserId();
+  if (id !== null) config.headers.set("X-Simdok-User", String(id));
   return config;
 });
 
@@ -55,6 +55,9 @@ apiClient.interceptors.response.use(
   (response) => response,
   (rawError) => {
     const apiError = parseApiError(rawError);
+    // Abaikan efek samping respons dari sesi sebelumnya atau pemulihan awal.
+    const sentId = rawError?.config?.headers?.["X-Simdok-User"];
+    if (!sentId || sentId !== String(getUserId())) return Promise.reject(apiError);
 
     if (apiError.status === 401) {
       // Jangan logout untuk INVALID_CREDENTIALS, INVALID_CURRENT_PASSWORD, atau MUST_CHANGE_PASSWORD

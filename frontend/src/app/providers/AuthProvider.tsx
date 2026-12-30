@@ -23,14 +23,12 @@ export type LogoutResult = {
 
 interface AuthContextValue {
   status: AuthStatus;
-  accessToken: string | null;
   user: AuthUser | null;
   sessionNotice: string | null;
   clearSessionNotice: () => void;
   login: (input: LoginInput) => Promise<AuthUser>;
   refreshProfile: () => Promise<AuthUser>;
   logout: () => Promise<LogoutResult>;
-  endLocalSession: (notice?: string) => void;
 }
 
 const AuthContext = createContext<AuthContextValue | undefined>(undefined);
@@ -38,17 +36,15 @@ const AuthContext = createContext<AuthContextValue | undefined>(undefined);
 export function AuthProvider({ children }: { children: ReactNode }) {
   const queryClient = useQueryClient();
 
-  // Penyimpanan token hanya di memori sesuai rekomendasi FRONTEND_GUIDE.md
-  const tokenRef = useRef<string | null>(null);
-  const [accessToken, setAccessToken] = useState<string | null>(null);
+  const userId = useRef<number | null>(null);
+  const [restoreFailed, setRestoreFailed] = useState(false);
   const [user, setUser] = useState<AuthUser | null>(null);
-  const [status, setStatus] = useState<AuthStatus>("unauthenticated");
+  const [status, setStatus] = useState<AuthStatus>("loading");
   const [sessionNotice, setSessionNotice] = useState<string | null>(null);
 
   const endLocalSession = useCallback(
     (notice?: string) => {
-      tokenRef.current = null;
-      setAccessToken(null);
+      userId.current = null;
       setUser(null);
       setStatus("unauthenticated");
       setSessionNotice(notice ?? null);
@@ -60,7 +56,7 @@ export function AuthProvider({ children }: { children: ReactNode }) {
   const handleSessionInvalid = useCallback(
     (error: ApiError) => {
       // Hindari overwrite pesan jika pengguna memang sudah di luar sesi
-      if (!tokenRef.current) return;
+      if (!userId.current) return;
 
       const notice =
         error.code === "ACCOUNT_INACTIVE"
@@ -80,11 +76,32 @@ export function AuthProvider({ children }: { children: ReactNode }) {
 
   useEffect(() => {
     configureApiAuth({
-      getToken: () => tokenRef.current,
+      getUserId: () => userId.current,
       onSessionInvalid: handleSessionInvalid,
       onMustChangePassword: handleMustChangePassword,
     });
   }, [handleSessionInvalid, handleMustChangePassword]);
+
+  // Tunda router sampai server memvalidasi cookie. Gangguan koneksi bisa dicoba ulang.
+  useEffect(() => {
+    const controller = new AbortController();
+    const { signal } = controller;
+    authApi.getMe(signal).then((profile) => {
+      if (signal.aborted) return;
+      userId.current = profile.id;
+      setUser(profile);
+      setStatus("authenticated");
+    }).catch((error) => {
+      if (signal.aborted) return;
+      const { status, code } = parseApiError(error);
+      if (status === 401 || (status === 403 && code === "ACCOUNT_INACTIVE")) {
+        endLocalSession(code === "ACCOUNT_INACTIVE" ? "Akun dinonaktifkan." : undefined);
+      } else {
+        setRestoreFailed(true);
+      }
+    });
+    return () => controller.abort();
+  }, [endLocalSession]);
 
   const clearSessionNotice = useCallback(() => {
     setSessionNotice(null);
@@ -97,8 +114,7 @@ export function AuthProvider({ children }: { children: ReactNode }) {
       setSessionNotice(null);
 
       const data = await authApi.login(input);
-      tokenRef.current = data.accessToken;
-      setAccessToken(data.accessToken);
+      userId.current = data.user.id;
       setUser(data.user);
       setStatus("authenticated");
       return data.user;
@@ -107,7 +123,7 @@ export function AuthProvider({ children }: { children: ReactNode }) {
   );
 
   const refreshProfile = useCallback(async (): Promise<AuthUser> => {
-    if (!tokenRef.current) {
+    if (!userId.current) {
       setStatus("unauthenticated");
       throw new Error("Tidak ada sesi aktif.");
     }
@@ -119,7 +135,7 @@ export function AuthProvider({ children }: { children: ReactNode }) {
   }, []);
 
   const logout = useCallback(async (): Promise<LogoutResult> => {
-    if (!tokenRef.current) {
+    if (!userId.current) {
       endLocalSession();
       return { ok: true };
     }
@@ -145,7 +161,7 @@ export function AuthProvider({ children }: { children: ReactNode }) {
       return {
         ok: false,
         errorMessage:
-          "Pencabutan token di server belum dapat dikonfirmasi. Kamu tetap bisa mengakhiri sesi di browser ini.",
+          "Pencabutan token di server belum dapat dikonfirmasi. Periksa koneksi lalu coba keluar lagi.",
       };
     }
   }, [endLocalSession]);
@@ -153,27 +169,40 @@ export function AuthProvider({ children }: { children: ReactNode }) {
   const value = useMemo<AuthContextValue>(
     () => ({
       status,
-      accessToken,
       user,
       sessionNotice,
       clearSessionNotice,
       login,
       refreshProfile,
       logout,
-      endLocalSession,
     }),
     [
       status,
-      accessToken,
       user,
       sessionNotice,
       clearSessionNotice,
       login,
       refreshProfile,
       logout,
-      endLocalSession,
     ],
   );
+
+  if (restoreFailed) {
+    return (
+      <main className="fullscreen-center">
+        <div role="alert">
+          <p>Sesi belum bisa diperiksa. Periksa koneksi lalu coba lagi.</p>
+          <button className="btn btn-primary" onClick={() => window.location.reload()}>
+            Coba lagi
+          </button>
+        </div>
+      </main>
+    );
+  }
+
+  if (status === "loading") {
+    return <div className="fullscreen-center" role="status">Memeriksa sesi…</div>;
+  }
 
   return (
     <AuthContext.Provider value={value}>{children}</AuthContext.Provider>

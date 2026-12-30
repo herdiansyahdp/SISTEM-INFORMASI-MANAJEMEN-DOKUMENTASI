@@ -1,4 +1,5 @@
 
+import { browserSession } from './middlewares/browserSession.js';
 import express from 'express';
 import cors from 'cors';
 import helmet from 'helmet';
@@ -55,6 +56,7 @@ export function createApp({ prismaClient = prisma, config = env } = {}) {
 
   app.use(helmet());
   app.use(cors(createCorsOptions(config)));
+  app.use('/api', browserSession(config));
   app.use(express.json({ limit: '1mb' }));
 
   app.use('/api', healthRouter({

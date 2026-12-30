@@ -9,7 +9,9 @@ const UUID_PATTERN = /^[0-9a-f]{8}-[0-9a-f]{4}-[1-8][0-9a-f]{3}-[89ab][0-9a-f]{3
 
 export function createAuthenticate({ database = prisma, config = env } = {}) {
   return async function authenticate(req, _res, next) {
-    const authorization = req.get('authorization');
+    const authorization = req.browserSession?.token
+      ? `Bearer ${req.browserSession.token}`
+      : req.get('authorization');
 
     if (!authorization) {
       return next(new HttpError(
@@ -64,6 +66,12 @@ export function createAuthenticate({ database = prisma, config = env } = {}) {
         'INVALID_TOKEN',
         'Token autentikasi tidak valid.',
       ));
+    }
+
+    // Jangan jalankan aksi tab lama atas nama akun lain setelah pergantian sesi.
+    const expectedId = req.browserSession && req.get('X-Simdok-User');
+    if (expectedId && expectedId !== claims.sub) {
+      return next(new HttpError(401, 'INVALID_TOKEN', 'Akun aktif telah berubah.'));
     }
 
     try {
