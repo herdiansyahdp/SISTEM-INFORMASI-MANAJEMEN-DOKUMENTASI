@@ -1,0 +1,12 @@
+[build]
+  command = "npm run prisma:generate && node -e \"require('node:fs').mkdirSync('public', { recursive: true })\""
+  publish = "public"
+
+[build.environment]
+  NODE_VERSION = "22"
+
+[functions]
+  directory = "netlify/functions"
+  node_bundler = "esbuild"
+  external_node_modules = ["@prisma/client", "bcrypt", "express"]
+  included_files = ["node_modules/.prisma/client/**"]
