@@ -1,5 +1,5 @@
 import 'dotenv/config';
-import bcrypt from 'bcrypt';
+import bcrypt from 'bcryptjs';
 import { PrismaClient, Division } from '@prisma/client';
 import { seedInitialAdmin } from './seed-admin.js';
 

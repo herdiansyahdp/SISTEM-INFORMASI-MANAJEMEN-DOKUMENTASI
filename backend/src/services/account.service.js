@@ -1,5 +1,5 @@
 
-import bcrypt from 'bcrypt';
+import bcrypt from 'bcryptjs';
 import { HttpError } from '../utils/httpError.js';
 import { createSessionState } from '../utils/sessionState.js';
 

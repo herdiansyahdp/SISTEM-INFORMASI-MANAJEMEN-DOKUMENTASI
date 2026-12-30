@@ -8,8 +8,5 @@
 [functions]
   directory = "netlify/functions"
   node_bundler = "esbuild"
-  external_node_modules = ["@prisma/client", "bcrypt", "express"]
-  included_files = [
-    "node_modules/.prisma/client/**",
-    "node_modules/bcrypt/prebuilds/linux-x64/**"
-  ]
+  external_node_modules = ["@prisma/client", "express"]
+  included_files = ["node_modules/.prisma/client/**"]
