@@ -70,9 +70,6 @@ export interface LoginInput {
 }
 
 export interface LoginData {
-  accessToken: string;
-  tokenType: "Bearer";
-  expiresIn: string;
   user: AuthUser;
 }
 

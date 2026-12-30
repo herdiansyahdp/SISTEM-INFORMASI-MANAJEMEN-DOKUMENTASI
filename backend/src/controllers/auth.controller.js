@@ -24,6 +24,10 @@ export function createAuthController({ authService }) {
       }
 
       const data = await authService.login(input.data);
+      if (req.browserSession) {
+        req.browserSession.save(data.accessToken);
+        return res.status(200).json({ success: true, data: { user: data.user } });
+      }
 
       return res.status(200).json({
         success: true,
@@ -94,6 +98,7 @@ export function createAuthController({ authService }) {
         expiresAt: req.auth.expiresAt,
         userId: req.user.id,
       });
+      req.browserSession?.clear();
 
       return res.status(200).json({
         success: true,

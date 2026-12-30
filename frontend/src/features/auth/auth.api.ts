@@ -17,8 +17,9 @@ export const authApi = {
     return response.data.data;
   },
 
-  async getMe(): Promise<AuthUser> {
-    const response = await apiClient.get<ApiSuccess<AuthUser>>("/auth/me");
+  async getMe(signal?: AbortSignal): Promise<AuthUser> {
+    const response = await apiClient.get<ApiSuccess<AuthUser>>("/auth/me", { signal });
+    if (!response.data?.data?.id) throw new Error("Respons profil tidak valid.");
     return response.data.data;
   },
 

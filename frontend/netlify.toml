@@ -5,6 +5,13 @@
 [build.environment]
   NODE_VERSION = "22"
 
+# Proxy API harus mendahului fallback React Router.
+[[redirects]]
+  from = "/api/*"
+  to = "https://simdok-api.netlify.app/api/:splat"
+  status = 200
+  force = true
+
 # Mendukung navigasi dan refresh halaman React Router
 [[redirects]]
   from = "/*"

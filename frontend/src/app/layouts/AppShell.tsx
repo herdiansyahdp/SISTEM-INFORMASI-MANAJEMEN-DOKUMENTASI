@@ -34,7 +34,7 @@ export function AppShell({
   navItems,
   mobileBottomNav,
 }: AppShellProps) {
-  const { user, logout, endLocalSession } = useAuth();
+  const { user, logout } = useAuth();
   const navigate = useNavigate();
   const location = useLocation();
   const [openForPathname, setOpenForPathname] = useState<string | null>(null);
@@ -87,14 +87,6 @@ export function AppShell({
       );
       closeDrawer();
     }
-  };
-
-  const handleForceLocalLogout = () => {
-    setLogoutError(null);
-    endLocalSession(
-      "Sesi lokal telah diakhiri. Status pencabutan token di server belum terkonfirmasi.",
-    );
-    navigate("/login", { replace: true });
   };
 
   return (
@@ -237,13 +229,6 @@ export function AppShell({
                     disabled={isLoggingOut}
                   >
                     Coba Logout Lagi
-                  </button>
-                  <button
-                    type="button"
-                    className="btn btn-secondary btn-sm"
-                    onClick={handleForceLocalLogout}
-                  >
-                    Akhiri Sesi Lokal
                   </button>
                 </>
               }

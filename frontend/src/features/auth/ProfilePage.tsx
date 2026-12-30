@@ -16,7 +16,7 @@ import { parseApiError } from "../../shared/api/errors";
 import { getInitials, getRoleLabel } from "../../shared/utils/auth";
 
 export function ProfilePage() {
-  const { user, refreshProfile, logout, endLocalSession } = useAuth();
+  const { user, refreshProfile, logout } = useAuth();
   const navigate = useNavigate();
 
   const [isRefreshing, setIsRefreshing] = useState(false);
@@ -59,13 +59,6 @@ export function ProfilePage() {
           "Pencabutan token di server belum dapat dikonfirmasi.",
       );
     }
-  };
-
-  const handleForceLocalLogout = () => {
-    endLocalSession(
-      "Sesi lokal telah diakhiri. Status pencabutan token di server belum terkonfirmasi.",
-    );
-    navigate("/login", { replace: true });
   };
 
   return (
@@ -113,13 +106,6 @@ export function ProfilePage() {
                   disabled={isLoggingOut}
                 >
                   Coba Logout Lagi
-                </button>
-                <button
-                  type="button"
-                  className="btn btn-secondary btn-sm"
-                  onClick={handleForceLocalLogout}
-                >
-                  Akhiri Sesi Lokal
                 </button>
               </>
             }
